@@ -54,7 +54,6 @@ void ProductionController::applyPendingControl(WheelApp &app)
     app.target_ramp.setDesired(result.target_angle_deg);
     app.vesc.setTargetErpm(result.target_erpm);
     app.control_pending = 0U;
-    app.need_fresh_control = 0U;
 }
 
 void ProductionController::step(WheelApp &app)
@@ -62,17 +61,15 @@ void ProductionController::step(WheelApp &app)
     app.master.update(app.ms);
     app.updateOnlineState();
 
-    if (app.ms < config::SelfTestMs)
+    if (app.ms < WheelApp::SelfTestMs)
     {
-        app.disableWheel();
+        app.disableActuators();
         app.gm6020.controlStep(app.ms);
         app.vesc.controlStep(app.ms);
         return;
     }
 
-    const bool master_ready =
-        (app.master.link_valid != 0U) &&
-        (app.master.control_seen != 0U);
+    const bool master_ready = (app.master.link_valid != 0U);
     const bool actuators_online =
         (app.gm6020_online != 0U) &&
         (app.vesc_online != 0U);
@@ -80,7 +77,7 @@ void ProductionController::step(WheelApp &app)
     if (!master_ready || !actuators_online)
     {
         app.control_pending = 0U;
-        app.disableWheel();
+        app.disableActuators();
     }
     else
     {
@@ -89,8 +86,7 @@ void ProductionController::step(WheelApp &app)
             applyPendingControl(app);
         }
 
-        if ((app.wheel_active != 0U) &&
-            (app.need_fresh_control == 0U))
+        if (app.wheel_active != 0U)
         {
             app.target_ramp.update(config::ControlDtS);
             app.gm6020.setTargetAngle(app.target_ramp.output());

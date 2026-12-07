@@ -15,23 +15,21 @@ enum class WheelDebugMode : uint8_t
     GmPositionStep,
     GmPositionSine,
     GmSpeed,
-    GmVoltage,
     VescSpeed
 };
 
 struct WheelDebugConfig
 {
-    float target_angle_deg;
-    int32_t direction_erpm;
-    float target_speed_rpm;
-    int32_t target_voltage_raw;
-    int32_t target_erpm;
-    int32_t erpm_limit;
-    uint8_t use_ramp;
-    float wave_amplitude_deg;
-    uint32_t wave_period_ms;
-    uint32_t min_period_ms;
-    float max_amplitude_deg;
+    float target_angle_deg = 0.0f;
+    int32_t direction_erpm = 0;
+    float target_speed_rpm = 50.0f;
+    int32_t target_erpm = 0;
+    int32_t erpm_limit = 1000;
+    uint8_t use_ramp = 1U;
+    float wave_amplitude_deg = 0.0f;
+    uint32_t wave_period_ms = 0U;
+    uint32_t min_period_ms = 0U;
+    float max_amplitude_deg = 0.0f;
 };
 
 struct WheelDebugInput
@@ -41,7 +39,6 @@ struct WheelDebugInput
     volatile float target_angle_deg;
     volatile int32_t direction_erpm;
     volatile float target_speed_rpm;
-    volatile int16_t target_voltage_raw;
     volatile int32_t target_erpm;
     volatile int32_t erpm_limit;
     volatile uint8_t use_ramp;
@@ -79,14 +76,7 @@ public:
 
     static bool usesGmPosition(WheelDebugMode mode);
     static bool usesGmSpeed(WheelDebugMode mode);
-    static bool usesGmVoltage(WheelDebugMode mode);
     static bool usesVesc(WheelDebugMode mode);
-
-private:
-    static bool isValidMode(WheelDebugMode mode);
-    static bool isPositionMode(WheelDebugMode mode);
-    static float clampAbs(float value, float limit);
-    static float wrap360(float angle_deg);
 };
 
 } // namespace steering

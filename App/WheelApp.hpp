@@ -24,6 +24,8 @@ namespace steering
 class WheelApp
 {
 public:
+    static constexpr uint32_t SelfTestMs = 500U;
+
     WheelApp() = default;
     WheelApp(const WheelApp &) = delete;
     WheelApp &operator=(const WheelApp &) = delete;
@@ -55,7 +57,6 @@ public:
     volatile uint8_t gm6020_online;
     volatile uint8_t vesc_online;
     volatile uint8_t wheel_active;
-    volatile uint8_t need_fresh_control;
     volatile uint8_t angle_reversed;
     volatile float mapped_target_deg;
     volatile float final_target_angle_deg;
@@ -66,13 +67,20 @@ public:
 #endif
 
 private:
+    static constexpr uint32_t FaultMasterLink = 0x00000001U;
+    static constexpr uint32_t FaultNoControl = 0x00000002U;
+    static constexpr uint32_t FaultGm6020Offline = 0x00000004U;
+    static constexpr uint32_t FaultVescOffline = 0x00000008U;
+    static constexpr uint32_t FaultNeedFresh = 0x00000010U;
+    static constexpr uint32_t FaultGm6020Tx = 0x00000020U;
+    static constexpr uint32_t FaultVescTx = 0x00000040U;
+
     friend class ProductionController;
     friend class DebugController;
     friend class Telemetry;
 
     void controlStep();
     void disableActuators();
-    void disableWheel();
     void updateOnlineState();
     uint32_t faultFlags() const;
 

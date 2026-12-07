@@ -29,6 +29,7 @@ public:
 
     static constexpr uint32_t ControlIdBase = 0x100U;
     static constexpr uint32_t HeartbeatIdBase = 0x110U;
+    static constexpr uint16_t RawPerRev = 8192U;
 
     uint8_t wheel_id;
     uint32_t control_id;
@@ -36,11 +37,8 @@ public:
     int32_t drive_erpm;
     uint16_t angle_code;
     float target_angle_deg;
-    uint32_t last_control_ms;
-    uint32_t last_heartbeat_ms;
+    uint32_t last_rx_ms;
     uint32_t link_timeout_ms;
-    uint8_t control_seen;
-    uint8_t heartbeat_seen;
     uint8_t link_valid;
 };
 

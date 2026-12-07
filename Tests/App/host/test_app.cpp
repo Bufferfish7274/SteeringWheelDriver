@@ -20,6 +20,8 @@ static uint32_t g_timer_start_count;
 static uint8_t g_rx_pending;
 static CAN_RxHeaderTypeDef g_rx_header;
 static uint8_t g_rx_data[8];
+static uint8_t g_uart_tx_data[256];
+static uint16_t g_uart_tx_size;
 
 static void Check(bool condition, const char *message)
 {
@@ -136,8 +138,12 @@ HAL_StatusTypeDef HAL_UART_Transmit_IT(
     uint16_t size)
 {
     (void)huart;
-    (void)data;
-    (void)size;
+    if (size > sizeof(g_uart_tx_data))
+    {
+        size = sizeof(g_uart_tx_data);
+    }
+    std::memcpy(g_uart_tx_data, data, size);
+    g_uart_tx_size = size;
     return HAL_OK;
 }
 
@@ -224,6 +230,17 @@ static void InjectMasterControl(int16_t erpm, uint16_t angle_code)
     g_rx_data[7] = 0U;
     g_rx_pending = 1U;
 }
+
+static void InjectMasterHeartbeat(void)
+{
+    g_rx_header.StdId = 0x111U;
+    g_rx_header.ExtId = 0U;
+    g_rx_header.IDE = CAN_ID_STD;
+    g_rx_header.RTR = CAN_RTR_DATA;
+    g_rx_header.DLC = 8U;
+    std::memset(g_rx_data, 0, sizeof(g_rx_data));
+    g_rx_pending = 1U;
+}
 #endif
 
 static void AdvanceMs(steering::WheelApp &app, uint32_t count)
@@ -234,6 +251,31 @@ static void AdvanceMs(steering::WheelApp &app, uint32_t count)
     {
         app.onTimerElapsed(app.htim6);
     }
+}
+
+static void CheckTelemetryColumns(steering::WheelApp &app,
+                                  UART_HandleTypeDef *uart)
+{
+    uint32_t columns = 1U;
+    uint32_t i;
+
+    g_uart_tx_size = 0U;
+    app.loop();
+    for (i = 0U; i < g_uart_tx_size; i++)
+    {
+        if (g_uart_tx_data[i] == ',')
+        {
+            columns++;
+        }
+    }
+
+    Check(g_uart_tx_size > 0U, "telemetry frame transmitted");
+    Check(columns == 13U, "telemetry contains 13 columns");
+    Check((g_uart_tx_size >= 2U) &&
+          (g_uart_tx_data[g_uart_tx_size - 2U] == '\r') &&
+          (g_uart_tx_data[g_uart_tx_size - 1U] == '\n'),
+          "telemetry ends with CRLF");
+    app.onUartTxComplete(uart);
 }
 
 #if WHEEL_BUILD_DEBUG
@@ -268,7 +310,8 @@ static int RunDebugTests()
     Check(g_timer_start_count == 1U,
           "debug build starts the control timer");
 
-    AdvanceMs(app, steering::config::SelfTestMs + 1U);
+    AdvanceMs(app, steering::WheelApp::SelfTestMs + 1U);
+    CheckTelemetryColumns(app, &uart1);
 
     g_wheel_debug.mode = steering::WheelDebugMode::GmPositionStep;
     app.onTimerElapsed(&tim6);
@@ -308,19 +351,6 @@ static int RunDebugTests()
           "speed mode selects GM6020 speed control");
     Check(std::fabs(app.gm6020.target_speed_rpm - 50.0f) < 0.001f,
           "speed target reaches GM6020 driver");
-
-    g_wheel_debug.mode = steering::WheelDebugMode::GmVoltage;
-    app.onTimerElapsed(&tim6);
-    InjectGmFeedback(steering::config::Gm6020ZeroRaw, 0);
-    app.onCanRx(&can1);
-    g_wheel_debug.target_voltage_raw = 1000;
-    g_wheel_debug.enable = 1U;
-    app.onTimerElapsed(&tim6);
-    Check(app.gm6020.control_mode ==
-              steering::Gm6020::ControlMode::Voltage,
-          "voltage mode selects GM6020 voltage control");
-    Check(app.gm6020.target_voltage == 1000,
-          "direct voltage reaches GM6020 driver");
 
     g_wheel_debug.mode = steering::WheelDebugMode::VescSpeed;
     app.onTimerElapsed(&tim6);
@@ -375,7 +405,8 @@ static int RunProductionTests()
     Check(app.master.heartbeat_id == 0x111U,
           "master heartbeat ID comes from config");
 
-    AdvanceMs(app, steering::config::SelfTestMs + 1U);
+    AdvanceMs(app, steering::WheelApp::SelfTestMs + 1U);
+    CheckTelemetryColumns(app, &uart1);
     InjectGmFeedback(steering::config::Gm6020ZeroRaw, 0);
     app.onCanRx(&can1);
     InjectVescStatus(0);
@@ -396,8 +427,50 @@ static int RunProductionTests()
     AdvanceMs(app, steering::config::VescOnlineTimeoutMs + 1U);
     Check(app.wheel_active == 0U,
           "actuator timeout disables the wheel");
-    Check(app.need_fresh_control == 1U,
-          "recovery requires a fresh master command");
+    Check(app.control_pending == 0U,
+          "actuator timeout discards pending control");
+
+    InjectGmFeedback(steering::config::Gm6020ZeroRaw, 0);
+    app.onCanRx(&can1);
+    InjectVescStatus(0);
+    app.onCanRx(&can1);
+    InjectMasterHeartbeat();
+    app.onCanRx(&can2);
+    app.onTimerElapsed(&tim6);
+    Check(app.master.link_valid == 1U,
+          "heartbeat restores the master link");
+    Check(app.wheel_active == 0U,
+          "actuator recovery alone keeps the wheel disabled");
+
+    InjectMasterControl(400, 2048U);
+    app.onCanRx(&can2);
+    app.onTimerElapsed(&tim6);
+    Check(app.wheel_active == 1U,
+          "fresh control restores the wheel after actuator recovery");
+
+    AdvanceMs(app, steering::config::MasterLinkTimeoutMs + 1U);
+    Check(app.master.link_valid == 0U,
+          "master link expires without control or heartbeat");
+    Check(app.wheel_active == 0U,
+          "master link timeout disables the wheel");
+
+    InjectGmFeedback(steering::config::Gm6020ZeroRaw, 0);
+    app.onCanRx(&can1);
+    InjectVescStatus(0);
+    app.onCanRx(&can1);
+    InjectMasterHeartbeat();
+    app.onCanRx(&can2);
+    app.onTimerElapsed(&tim6);
+    Check(app.master.link_valid == 1U,
+          "heartbeat restores the expired master link");
+    Check(app.wheel_active == 0U,
+          "heartbeat restoration waits for fresh control");
+
+    InjectMasterControl(400, 2048U);
+    app.onCanRx(&can2);
+    app.onTimerElapsed(&tim6);
+    Check(app.wheel_active == 1U,
+          "fresh control activates after complete recovery");
 
     if (g_failures != 0U)
     {

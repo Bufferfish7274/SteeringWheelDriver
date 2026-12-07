@@ -4,21 +4,21 @@
 namespace steering
 {
 
-struct SetpointRampConfig
-{
-    float max_speed_deg_s;
-    float max_accel_deg_s2;
-};
-
 class SetpointRamp
 {
 public:
+    struct Config
+    {
+        float max_speed_deg_s;
+        float max_accel_deg_s2;
+    };
+
     SetpointRamp() = default;
     SetpointRamp(const SetpointRamp &) = delete;
     SetpointRamp &operator=(const SetpointRamp &) = delete;
 
     void init(float initial_angle_deg,
-              const SetpointRampConfig &config);
+              const Config &config);
     void reset(float current_angle_deg);
     void setDesired(float desired_angle_deg);
     void update(float dt_s);
@@ -31,11 +31,6 @@ public:
     float velocity_deg_s;
     float max_speed_deg_s;
     float max_accel_deg_s2;
-
-private:
-    static float wrap360(float angle_deg);
-    static float wrap180(float angle_deg);
-    static float clamp(float value, float limit);
 };
 
 } // namespace steering

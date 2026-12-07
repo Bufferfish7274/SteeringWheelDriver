@@ -46,12 +46,6 @@ public:
     uint8_t is_enabled;
 
     HAL_StatusTypeDef last_tx_status;
-    uint32_t tx_ok_count;
-    uint32_t tx_busy_count;
-    uint32_t tx_error_count;
-    uint32_t last_tx_id;
-    int32_t last_tx_erpm;
-    uint8_t last_tx_data[8];
 };
 
 } // namespace steering

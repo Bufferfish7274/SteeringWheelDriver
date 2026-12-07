@@ -21,11 +21,8 @@ void MasterCan::init(const Config &config)
     drive_erpm = 0;
     angle_code = 0U;
     target_angle_deg = 0.0f;
-    last_control_ms = 0U;
-    last_heartbeat_ms = 0U;
+    last_rx_ms = 0U;
     link_timeout_ms = config.link_timeout_ms;
-    control_seen = 0U;
-    heartbeat_seen = 0U;
     link_valid = 0U;
 }
 
@@ -59,9 +56,9 @@ void MasterCan::onRx(const CAN_RxHeaderTypeDef *header,
                      data[slot_offset + 2U]) << 8U) |
                 static_cast<uint16_t>(data[slot_offset + 3U]));
 
-        if (angle_raw > 16383U)
+        if (angle_raw >= RawPerRev)
         {
-            angle_raw = 16383U;
+            angle_raw = RawPerRev - 1U;
         }
 
         drive_erpm =
@@ -71,40 +68,23 @@ void MasterCan::onRx(const CAN_RxHeaderTypeDef *header,
         angle_code = angle_raw;
         target_angle_deg =
             static_cast<float>(angle_code) *
-            (360.0f / 16384.0f);
-        last_control_ms = now_ms;
-        last_heartbeat_ms = now_ms;
-        control_seen = 1U;
-        heartbeat_seen = 1U;
-        update(now_ms);
+            (360.0f / static_cast<float>(RawPerRev));
     }
-    else if (header->StdId == heartbeat_id)
+    else if (header->StdId != heartbeat_id)
     {
-        update(now_ms);
-        last_heartbeat_ms = now_ms;
-        heartbeat_seen = 1U;
-        update(now_ms);
+        return;
     }
+
+    last_rx_ms = now_ms;
+    link_valid = 1U;
 }
 
 void MasterCan::update(uint32_t now_ms)
 {
-    uint8_t valid = 0U;
-    if ((control_seen != 0U) &&
-        ((now_ms - last_control_ms) <= link_timeout_ms))
+    if ((link_valid != 0U) &&
+        ((now_ms - last_rx_ms) > link_timeout_ms))
     {
-        valid = 1U;
-    }
-    if ((heartbeat_seen != 0U) &&
-        ((now_ms - last_heartbeat_ms) <= link_timeout_ms))
-    {
-        valid = 1U;
-    }
-
-    link_valid = valid;
-    if (valid == 0U)
-    {
-        control_seen = 0U;
+        link_valid = 0U;
     }
 }
 

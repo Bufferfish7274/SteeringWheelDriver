@@ -10,9 +10,9 @@ namespace steering
 namespace
 {
 
-constexpr SetpointRampConfig makeRampConfig()
+constexpr SetpointRamp::Config makeRampConfig()
 {
-    SetpointRampConfig config = {};
+    SetpointRamp::Config config = {};
     config.max_speed_deg_s = config::RampMaxSpeedDegS;
     config.max_accel_deg_s2 = config::RampMaxAccelDegS2;
     return config;
@@ -59,7 +59,7 @@ constexpr Gm6020::Config makeGm6020Config()
     return config;
 }
 
-constexpr SetpointRampConfig RampConfig = makeRampConfig();
+constexpr SetpointRamp::Config RampConfig = makeRampConfig();
 constexpr Gm6020::Config Gm6020Config = makeGm6020Config();
 constexpr Vesc::Config VescConfig = makeVescConfig();
 
@@ -77,13 +77,6 @@ constexpr MasterCan::Config MasterConfig = makeMasterConfig();
 constexpr WheelDebugConfig makeDebugConfig()
 {
     WheelDebugConfig config = {};
-    config.target_angle_deg = config::DebugDefaultAngleDeg;
-    config.direction_erpm = config::DebugDefaultDirectionErpm;
-    config.target_speed_rpm = config::DebugDefaultSpeedRpm;
-    config.target_voltage_raw = config::DebugDefaultVoltageRaw;
-    config.target_erpm = config::DebugDefaultTargetErpm;
-    config.erpm_limit = config::DebugDefaultErpmLimit;
-    config.use_ramp = config::DebugDefaultUseRamp;
     config.wave_amplitude_deg = config::DebugDefaultAmplitudeDeg;
     config.wave_period_ms = config::DebugDefaultPeriodMs;
     config.min_period_ms = config::DebugMinPeriodMs;
@@ -94,61 +87,9 @@ constexpr WheelDebugConfig makeDebugConfig()
 constexpr WheelDebugConfig DebugConfig = makeDebugConfig();
 #endif
 
-bool isValidPidConfig(const Pid::Config &pid)
+bool isValidAppConfig()
 {
-    return std::isfinite(pid.kp) &&
-           std::isfinite(pid.ki) &&
-           std::isfinite(pid.kd) &&
-           (pid.kp >= 0.0f) &&
-           (pid.ki >= 0.0f) &&
-           (pid.kd >= 0.0f) &&
-           std::isfinite(pid.integral_max) &&
-           (pid.integral_max >= 0.0f) &&
-           (pid.integral_separation <= 1U) &&
-           std::isfinite(pid.separation_threshold) &&
-           (pid.separation_threshold >= 0.0f);
-}
-
-bool isValidConfig()
-{
-    if (!std::isfinite(config::ControlDtS) ||
-        (config::ControlDtS <= 0.0f) ||
-        !std::isfinite(config::RampMaxSpeedDegS) ||
-        (config::RampMaxSpeedDegS <= 0.0f) ||
-        !std::isfinite(config::RampMaxAccelDegS2) ||
-        (config::RampMaxAccelDegS2 <= 0.0f) ||
-        (config::SelfTestMs == 0U) ||
-        (config::TelemetryMs == 0U) ||
-        (config::LedUpdateMs == 0U) ||
-        (config::DebugHeartbeatMs == 0U))
-    {
-        return false;
-    }
-
-    if ((Gm6020Config.id < 1U) ||
-        (Gm6020Config.id > 7U) ||
-        (Gm6020Config.zero_raw > 0x1FFFU) ||
-        ((Gm6020Config.angle_sign != 1) &&
-         (Gm6020Config.angle_sign != -1)) ||
-        ((Gm6020Config.voltage_sign != 1) &&
-         (Gm6020Config.voltage_sign != -1)) ||
-        !std::isfinite(Gm6020Config.gear_ratio) ||
-        (Gm6020Config.gear_ratio <= 0.0f) ||
-        !std::isfinite(Gm6020Config.max_speed_rpm) ||
-        (Gm6020Config.max_speed_rpm <= 0.0f) ||
-        (Gm6020Config.voltage_limit_raw <= 0) ||
-        (Gm6020Config.voltage_limit_raw >
-         Gm6020::MaxVoltageRaw) ||
-        (Gm6020Config.online_timeout_ms == 0U) ||
-        !isValidPidConfig(Gm6020Config.position) ||
-        !isValidPidConfig(Gm6020Config.speed))
-    {
-        return false;
-    }
-
-    if ((VescConfig.controller_id > 0xFFU) ||
-        (VescConfig.online_timeout_ms == 0U) ||
-        !std::isfinite(config::MasterAngleSign) ||
+    if (!std::isfinite(config::MasterAngleSign) ||
         (std::fabs(config::MasterAngleSign) != 1.0f) ||
         !std::isfinite(config::MasterAngleOffsetDeg))
     {
@@ -156,31 +97,8 @@ bool isValidConfig()
     }
 
 #if WHEEL_BUILD_DEBUG
-    if ((DebugConfig.use_ramp > 1U) ||
-        (DebugConfig.erpm_limit < 0) ||
-        (DebugConfig.min_period_ms == 0U) ||
-        (DebugConfig.wave_period_ms <
-         DebugConfig.min_period_ms) ||
-        !std::isfinite(DebugConfig.max_amplitude_deg) ||
-        (DebugConfig.max_amplitude_deg <= 0.0f) ||
-        !std::isfinite(DebugConfig.wave_amplitude_deg) ||
-        (std::fabs(DebugConfig.wave_amplitude_deg) >
-         DebugConfig.max_amplitude_deg) ||
-        !std::isfinite(DebugConfig.target_angle_deg) ||
-        !std::isfinite(DebugConfig.target_speed_rpm) ||
-        (std::fabs(DebugConfig.target_speed_rpm) >
-         Gm6020Config.max_speed_rpm) ||
-        (DebugConfig.target_voltage_raw >
-         Gm6020Config.voltage_limit_raw) ||
-        (DebugConfig.target_voltage_raw <
-         -Gm6020Config.voltage_limit_raw))
-    {
-        return false;
-    }
-#else
-    if ((MasterConfig.wheel_id < 1U) ||
-        (MasterConfig.wheel_id > 4U) ||
-        (MasterConfig.link_timeout_ms == 0U))
+    if (std::fabs(DebugConfig.target_speed_rpm) >
+        Gm6020Config.max_speed_rpm)
     {
         return false;
     }
@@ -204,7 +122,7 @@ void WheelApp::init(CAN_HandleTypeDef *local_can,
     if ((local_can == nullptr) ||
         (timer == nullptr) ||
         (uart == nullptr) ||
-        !isValidConfig())
+        !isValidAppConfig())
     {
         Error_Handler();
         return;
@@ -228,7 +146,6 @@ void WheelApp::init(CAN_HandleTypeDef *local_can,
     gm6020_online = 0U;
     vesc_online = 0U;
     wheel_active = 0U;
-    need_fresh_control = 1U;
     angle_reversed = 0U;
     mapped_target_deg = 0.0f;
     final_target_angle_deg = 0.0f;
@@ -316,12 +233,6 @@ void WheelApp::disableActuators()
     wheel_active = 0U;
 }
 
-void WheelApp::disableWheel()
-{
-    disableActuators();
-    need_fresh_control = 1U;
-}
-
 void WheelApp::controlStep()
 {
 #if WHEEL_BUILD_DEBUG
@@ -339,53 +250,48 @@ uint32_t WheelApp::faultFlags() const
     const WheelDebugMode mode = g_wheel_debug.mode;
     const bool uses_gm =
         WheelDebug::usesGmPosition(mode) ||
-        WheelDebug::usesGmSpeed(mode) ||
-        WheelDebug::usesGmVoltage(mode);
+        WheelDebug::usesGmSpeed(mode);
     if (uses_gm && (gm6020_online == 0U))
     {
-        flags |= config::FaultGm6020Offline;
+        flags |= FaultGm6020Offline;
     }
     if (WheelDebug::usesVesc(mode) && (vesc_online == 0U))
     {
-        flags |= config::FaultVescOffline;
+        flags |= FaultVescOffline;
     }
     if (uses_gm && (gm6020.last_tx_status != HAL_OK))
     {
-        flags |= config::FaultGm6020Tx;
+        flags |= FaultGm6020Tx;
     }
     if (WheelDebug::usesVesc(mode) &&
         (vesc.last_tx_status != HAL_OK))
     {
-        flags |= config::FaultVescTx;
+        flags |= FaultVescTx;
     }
 #else
     if (master.link_valid == 0U)
     {
-        flags |= config::FaultMasterLink;
+        flags |= FaultMasterLink;
     }
-    if (master.control_seen == 0U)
+    if (wheel_active == 0U)
     {
-        flags |= config::FaultNoControl;
+        flags |= FaultNoControl | FaultNeedFresh;
     }
     if (gm6020_online == 0U)
     {
-        flags |= config::FaultGm6020Offline;
+        flags |= FaultGm6020Offline;
     }
     if (vesc_online == 0U)
     {
-        flags |= config::FaultVescOffline;
-    }
-    if (need_fresh_control != 0U)
-    {
-        flags |= config::FaultNeedFresh;
+        flags |= FaultVescOffline;
     }
     if (gm6020.last_tx_status != HAL_OK)
     {
-        flags |= config::FaultGm6020Tx;
+        flags |= FaultGm6020Tx;
     }
     if (vesc.last_tx_status != HAL_OK)
     {
-        flags |= config::FaultVescTx;
+        flags |= FaultVescTx;
     }
 #endif
 

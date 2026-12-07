@@ -6,11 +6,16 @@
 
 static uint32_t g_failures;
 
-static steering::SetpointRampConfig MakeConfig(
+void Error_Handler(void)
+{
+    g_failures++;
+}
+
+static steering::SetpointRamp::Config MakeConfig(
     float max_speed_deg_s,
     float max_accel_deg_s2)
 {
-    steering::SetpointRampConfig config = {};
+    steering::SetpointRamp::Config config = {};
     config.max_speed_deg_s = max_speed_deg_s;
     config.max_accel_deg_s2 = max_accel_deg_s2;
 
@@ -90,7 +95,7 @@ static RampRun_t RunRamp(steering::SetpointRamp &ramp,
 static void Test_InitialAndReset(void)
 {
     steering::SetpointRamp ramp;
-    const steering::SetpointRampConfig config =
+    const steering::SetpointRamp::Config config =
         MakeConfig(790.0f, 4000.0f);
 
     ramp.init(350.0f, config);
@@ -112,7 +117,7 @@ static void Test_SmallStep(void)
 {
     steering::SetpointRamp ramp;
     RampRun_t run;
-    const steering::SetpointRampConfig config =
+    const steering::SetpointRamp::Config config =
         MakeConfig(120.0f, 600.0f);
 
     ramp.init(0.0f, config);
@@ -131,7 +136,7 @@ static void Test_MediumStep(void)
 {
     steering::SetpointRamp ramp;
     RampRun_t run;
-    const steering::SetpointRampConfig config =
+    const steering::SetpointRamp::Config config =
         MakeConfig(120.0f, 600.0f);
 
     ramp.init(0.0f, config);
@@ -150,7 +155,7 @@ static void Test_LargeStep(void)
 {
     steering::SetpointRamp ramp;
     RampRun_t run;
-    const steering::SetpointRampConfig config =
+    const steering::SetpointRamp::Config config =
         MakeConfig(120.0f, 600.0f);
 
     ramp.init(0.0f, config);
@@ -169,7 +174,7 @@ static void Test_WrapShortestPath(void)
 {
     steering::SetpointRamp ramp;
     RampRun_t run;
-    const steering::SetpointRampConfig config =
+    const steering::SetpointRamp::Config config =
         MakeConfig(120.0f, 600.0f);
 
     ramp.init(359.0f, config);
@@ -187,7 +192,7 @@ static void Test_TargetChange(void)
 {
     steering::SetpointRamp ramp;
     RampRun_t run;
-    const steering::SetpointRampConfig config =
+    const steering::SetpointRamp::Config config =
         MakeConfig(120.0f, 600.0f);
     uint32_t i;
 
@@ -206,6 +211,24 @@ static void Test_TargetChange(void)
           "target change acceleration limit");
 }
 
+static void Test_ConfigValidation(void)
+{
+    steering::SetpointRamp ramp;
+    uint32_t failures_before;
+
+    failures_before = g_failures;
+    ramp.init(0.0f, MakeConfig(0.0f, 4000.0f));
+    Check(g_failures == failures_before + 1U,
+          "zero speed limit is rejected");
+    g_failures = failures_before;
+
+    failures_before = g_failures;
+    ramp.init(0.0f, MakeConfig(790.0f, std::nanf("")));
+    Check(g_failures == failures_before + 1U,
+          "non-finite acceleration limit is rejected");
+    g_failures = failures_before;
+}
+
 int main()
 {
     Test_InitialAndReset();
@@ -214,6 +237,7 @@ int main()
     Test_LargeStep();
     Test_WrapShortestPath();
     Test_TargetChange();
+    Test_ConfigValidation();
 
     if (g_failures != 0U)
     {

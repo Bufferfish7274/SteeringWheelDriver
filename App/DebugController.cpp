@@ -10,13 +10,6 @@
 namespace steering
 {
 
-bool DebugController::usesGm(WheelDebugMode mode)
-{
-    return WheelDebug::usesGmPosition(mode) ||
-           WheelDebug::usesGmSpeed(mode) ||
-           WheelDebug::usesGmVoltage(mode);
-}
-
 float DebugController::clampAbs(float value, float limit)
 {
     if (limit <= 0.0f)
@@ -45,6 +38,90 @@ void DebugController::clearEnable(WheelApp &app)
     app.final_target_erpm = 0;
 }
 
+void DebugController::runDrivers(WheelApp &app)
+{
+    app.gm6020.controlStep(app.ms);
+    app.vesc.controlStep(app.ms);
+}
+
+void DebugController::stopAndRun(WheelApp &app)
+{
+    clearEnable(app);
+    runDrivers(app);
+}
+
+void DebugController::disableGmIfNeeded(WheelApp &app)
+{
+    if (app.gm6020.is_enabled != 0U)
+    {
+        app.gm6020.disable();
+    }
+}
+
+void DebugController::disableVescIfNeeded(WheelApp &app)
+{
+    app.vesc.setTargetErpm(0);
+    if (app.vesc.is_enabled != 0U)
+    {
+        app.vesc.disable();
+    }
+}
+
+void DebugController::applyGmForMode(
+    WheelApp &app,
+    WheelDebugMode mode)
+{
+    if ((mode == WheelDebugMode::GmPositionStep) ||
+        (mode == WheelDebugMode::GmPositionSine))
+    {
+        app.gm6020.setControlMode(Gm6020::ControlMode::Position);
+        if (app.gm6020.is_enabled == 0U)
+        {
+            app.gm6020.enable();
+        }
+        app.gm6020.setTargetAngle(
+            app.debug_runtime.ramp_output_angle_deg);
+        app.mapped_target_deg =
+            app.debug_runtime.source_angle_deg;
+        app.final_target_angle_deg =
+            app.debug_runtime.angle_result.target_angle_deg;
+        app.final_target_erpm =
+            app.debug_runtime.angle_result.target_erpm;
+        app.angle_reversed =
+            app.debug_runtime.angle_result.reversed;
+        return;
+    }
+
+    app.gm6020.setControlMode(Gm6020::ControlMode::Speed);
+    if (app.gm6020.is_enabled == 0U)
+    {
+        app.gm6020.enable();
+    }
+    app.gm6020.setTargetSpeed(g_wheel_debug.target_speed_rpm);
+    app.final_target_erpm = 0;
+}
+
+void DebugController::applyVesc(WheelApp &app)
+{
+    int32_t erpm_limit = g_wheel_debug.erpm_limit;
+    if (erpm_limit < 0)
+    {
+        erpm_limit = -erpm_limit;
+    }
+
+    if (app.vesc.is_enabled == 0U)
+    {
+        app.vesc.enable();
+    }
+
+    const int32_t target_erpm =
+        static_cast<int32_t>(clampAbs(
+            static_cast<float>(g_wheel_debug.target_erpm),
+            static_cast<float>(erpm_limit)));
+    app.vesc.setTargetErpm(target_erpm);
+    app.final_target_erpm = target_erpm;
+}
+
 void DebugController::step(WheelApp &app)
 {
     app.updateOnlineState();
@@ -55,180 +132,48 @@ void DebugController::step(WheelApp &app)
         app.gm6020.angle_deg,
         config::ControlDtS);
 
-    const uint8_t debug_enable = g_wheel_debug.enable;
-    if (app.debug_runtime.mode_changed != 0U)
-    {
-        clearEnable(app);
-    }
-
     const WheelDebugMode mode = app.debug_runtime.previous_mode;
-    if (app.ms < config::SelfTestMs)
+    const bool want_gm =
+        WheelDebug::usesGmPosition(mode) ||
+        WheelDebug::usesGmSpeed(mode);
+    const bool want_vesc = WheelDebug::usesVesc(mode);
+    const bool ready =
+        (g_wheel_debug.enable != 0U) &&
+        (!want_gm || (app.gm6020_online != 0U)) &&
+        (!want_vesc || (app.vesc_online != 0U));
+
+    if ((app.ms < WheelApp::SelfTestMs) ||
+        (mode == WheelDebugMode::Disabled) ||
+        !ready)
     {
-        clearEnable(app);
-        app.gm6020.controlStep(app.ms);
-        app.vesc.controlStep(app.ms);
+        stopAndRun(app);
         return;
     }
 
-    if (usesGm(mode) && (app.gm6020_online == 0U))
+    if (want_gm)
     {
-        clearEnable(app);
+        applyGmForMode(app, mode);
     }
-    if (WheelDebug::usesVesc(mode) &&
-        (app.vesc_online == 0U))
+    else
     {
-        clearEnable(app);
-    }
-
-    switch (mode)
-    {
-        case WheelDebugMode::GmPositionStep:
-        case WheelDebugMode::GmPositionSine:
-            app.gm6020.setControlMode(Gm6020::ControlMode::Position);
-            app.vesc.setTargetErpm(0);
-            if (app.vesc.is_enabled != 0U)
-            {
-                app.vesc.disable();
-            }
-
-            if ((debug_enable != 0U) &&
-                (app.gm6020_online != 0U))
-            {
-                if (app.gm6020.is_enabled == 0U)
-                {
-                    app.gm6020.enable();
-                }
-                app.gm6020.setTargetAngle(
-                    app.debug_runtime.ramp_output_angle_deg);
-                app.mapped_target_deg =
-                    app.debug_runtime.source_angle_deg;
-                app.final_target_angle_deg =
-                    app.debug_runtime.angle_result.target_angle_deg;
-                app.final_target_erpm =
-                    app.debug_runtime.angle_result.target_erpm;
-                app.angle_reversed =
-                    app.debug_runtime.angle_result.reversed;
-                app.wheel_active = app.gm6020.is_enabled;
-            }
-            else
-            {
-                if (app.gm6020.is_enabled != 0U)
-                {
-                    app.gm6020.disable();
-                }
-                app.wheel_active = 0U;
-            }
-            break;
-
-        case WheelDebugMode::GmSpeed:
-            app.gm6020.setControlMode(Gm6020::ControlMode::Speed);
-            app.vesc.setTargetErpm(0);
-            if (app.vesc.is_enabled != 0U)
-            {
-                app.vesc.disable();
-            }
-
-            if ((debug_enable != 0U) &&
-                (app.gm6020_online != 0U))
-            {
-                if (app.gm6020.is_enabled == 0U)
-                {
-                    app.gm6020.enable();
-                }
-                app.gm6020.setTargetSpeed(
-                    g_wheel_debug.target_speed_rpm);
-                app.final_target_erpm = 0;
-                app.wheel_active = app.gm6020.is_enabled;
-            }
-            else
-            {
-                if (app.gm6020.is_enabled != 0U)
-                {
-                    app.gm6020.disable();
-                }
-                app.wheel_active = 0U;
-            }
-            break;
-
-        case WheelDebugMode::GmVoltage:
-            app.gm6020.setControlMode(Gm6020::ControlMode::Voltage);
-            app.vesc.setTargetErpm(0);
-            if (app.vesc.is_enabled != 0U)
-            {
-                app.vesc.disable();
-            }
-
-            if ((debug_enable != 0U) &&
-                (app.gm6020_online != 0U))
-            {
-                if (app.gm6020.is_enabled == 0U)
-                {
-                    app.gm6020.enable();
-                }
-                app.gm6020.setTargetVoltage(
-                    g_wheel_debug.target_voltage_raw);
-                app.final_target_erpm = 0;
-                app.wheel_active = app.gm6020.is_enabled;
-            }
-            else
-            {
-                if (app.gm6020.is_enabled != 0U)
-                {
-                    app.gm6020.disable();
-                }
-                app.wheel_active = 0U;
-            }
-            break;
-
-        case WheelDebugMode::VescSpeed:
-        {
-            if (app.gm6020.is_enabled != 0U)
-            {
-                app.gm6020.disable();
-            }
-
-            int32_t erpm_limit = g_wheel_debug.erpm_limit;
-            if (erpm_limit < 0)
-            {
-                erpm_limit = -erpm_limit;
-            }
-
-            if ((debug_enable != 0U) &&
-                (app.vesc_online != 0U))
-            {
-                if (app.vesc.is_enabled == 0U)
-                {
-                    app.vesc.enable();
-                }
-
-                const int32_t target_erpm =
-                    static_cast<int32_t>(clampAbs(
-                        static_cast<float>(g_wheel_debug.target_erpm),
-                        static_cast<float>(erpm_limit)));
-                app.vesc.setTargetErpm(target_erpm);
-                app.final_target_erpm = target_erpm;
-                app.wheel_active = app.vesc.is_enabled;
-            }
-            else
-            {
-                app.vesc.setTargetErpm(0);
-                if (app.vesc.is_enabled != 0U)
-                {
-                    app.vesc.disable();
-                }
-                app.wheel_active = 0U;
-            }
-            break;
-        }
-
-        case WheelDebugMode::Disabled:
-        default:
-            clearEnable(app);
-            break;
+        disableGmIfNeeded(app);
     }
 
-    app.gm6020.controlStep(app.ms);
-    app.vesc.controlStep(app.ms);
+    if (want_vesc)
+    {
+        applyVesc(app);
+    }
+    else
+    {
+        disableVescIfNeeded(app);
+    }
+
+    app.wheel_active =
+        ((want_gm && (app.gm6020.is_enabled != 0U)) ||
+         (want_vesc && (app.vesc.is_enabled != 0U)))
+            ? 1U
+            : 0U;
+    runDrivers(app);
 }
 
 } // namespace steering

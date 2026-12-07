@@ -2,16 +2,28 @@
 
 #include <cmath>
 
-/**
- * @file Pid.cpp
- * @brief 单通道位置式 PID 的参数注入、状态复位和周期计算。
- */
+#include "main.h"
 
 namespace steering
 {
 
 namespace
 {
+
+bool isValidConfig(const Pid::Config &config)
+{
+    return std::isfinite(config.kp) &&
+           std::isfinite(config.ki) &&
+           std::isfinite(config.kd) &&
+           (config.kp >= 0.0f) &&
+           (config.ki >= 0.0f) &&
+           (config.kd >= 0.0f) &&
+           std::isfinite(config.integral_max) &&
+           (config.integral_max >= 0.0f) &&
+           (config.integral_separation <= 1U) &&
+           std::isfinite(config.separation_threshold) &&
+           (config.separation_threshold >= 0.0f);
+}
 
 /**
  * @brief 将值限制在 [-limit, +limit]，仅供当前翻译单元使用。
@@ -41,21 +53,30 @@ float clampAbs(float value, float limit)
 /**
  * @brief 写入静态参数并清除上一次运行的动态状态。
  *
- * output_limit、integral_max 和 separation_threshold 在这里统一转换为
- * 绝对值。dt 不做回退处理，因此调用者必须保证 control_dt_s > 0。
+ * 配置、dt 和输出限幅均由本函数检查；非法输入进入 Error_Handler()。
  */
 void Pid::init(const Config &config,
                float control_dt_s,
                float output_limit)
 {
+    if (!isValidConfig(config) ||
+        !std::isfinite(control_dt_s) ||
+        (control_dt_s <= 0.0f) ||
+        !std::isfinite(output_limit) ||
+        (output_limit < 0.0f))
+    {
+        Error_Handler();
+        return;
+    }
+
     kp = config.kp;
     ki = config.ki;
     kd = config.kd;
     dt = control_dt_s;
-    output_max = std::fabs(output_limit);
-    integral_max = std::fabs(config.integral_max);
+    output_max = output_limit;
+    integral_max = config.integral_max;
     integral_separation = config.integral_separation;
-    separation_threshold = std::fabs(config.separation_threshold);
+    separation_threshold = config.separation_threshold;
     reset();
 }
 
@@ -86,8 +107,6 @@ void Pid::reset()
  * 3. 用未限幅 P+I+D 判断条件抗积分饱和；
  * 4. 必要时回滚本周期积分增量；
  * 5. 保存运行状态并返回限幅输出。
- *
- * @note 调用前必须通过 init() 写入正数 dt。
  */
 float Pid::update(float current_error)
 {

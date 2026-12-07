@@ -21,4 +21,5 @@
 powershell -ExecutionPolicy Bypass -File .\Tests\SetpointRamp\host\run.ps1
 ```
 
-测试覆盖 5°、30°、100° 阶跃，速度/加速度限制，359°↔1° 最短路径以及运行中目标改变。
+测试覆盖 5°、30°、100° 阶跃，速度/加速度限制，359°↔1° 最短路径、
+运行中目标改变以及非法配置拒绝。

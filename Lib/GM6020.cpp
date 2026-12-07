@@ -1,7 +1,6 @@
 #include "GM6020.hpp"
 
 #include <cmath>
-#include <cstring>
 
 namespace steering
 {
@@ -19,14 +18,39 @@ bool isValidConfig(const Gm6020::Config &config)
              (config.voltage_sign == -1)) &&
             std::isfinite(config.gear_ratio) &&
             (config.gear_ratio > 0.0f) &&
-            std::isfinite(config.control_dt_s) &&
-            (config.control_dt_s > 0.0f) &&
             std::isfinite(config.max_speed_rpm) &&
             (config.max_speed_rpm > 0.0f) &&
             (config.voltage_limit_raw > 0) &&
             (config.voltage_limit_raw <=
              Gm6020::MaxVoltageRaw) &&
             (config.online_timeout_ms > 0U));
+}
+
+float wrap360(float angle_deg)
+{
+    angle_deg = std::fmod(angle_deg, 360.0f);
+    if (angle_deg < 0.0f)
+    {
+        angle_deg += 360.0f;
+    }
+    return angle_deg;
+}
+
+float clampAbs(float value, float limit)
+{
+    if (limit <= 0.0f)
+    {
+        return 0.0f;
+    }
+    if (value > limit)
+    {
+        return limit;
+    }
+    if (value < -limit)
+    {
+        return -limit;
+    }
+    return value;
 }
 
 } // namespace
@@ -60,16 +84,9 @@ void Gm6020::init(CAN_HandleTypeDef *handle,
     target_angle_deg = 0.0f;
     requested_speed_rpm = 0.0f;
     target_speed_rpm = 0.0f;
-    requested_voltage_raw = 0;
     target_voltage = 0;
 
     last_tx_status = HAL_ERROR;
-    tx_ok_count = 0U;
-    tx_busy_count = 0U;
-    tx_error_count = 0U;
-    last_tx_std_id = 0U;
-    last_tx_voltage = 0;
-    std::memset(last_tx_data, 0, sizeof(last_tx_data));
 
     max_speed_rpm = config.max_speed_rpm;
     voltage_limit_raw =
@@ -86,41 +103,14 @@ void Gm6020::init(CAN_HandleTypeDef *handle,
         static_cast<float>(voltage_limit_raw));
 }
 
-float Gm6020::wrap360(float angle_deg)
-{
-    angle_deg = std::fmod(angle_deg, DegPerRev);
-    if (angle_deg < 0.0f)
-    {
-        angle_deg += DegPerRev;
-    }
-    return angle_deg;
-}
-
 float Gm6020::wrap180(float angle_deg)
 {
     angle_deg = wrap360(angle_deg);
     if (angle_deg >= 180.0f)
     {
-        angle_deg -= DegPerRev;
+        angle_deg -= 360.0f;
     }
     return angle_deg;
-}
-
-float Gm6020::clampAbs(float value, float limit)
-{
-    if (limit <= 0.0f)
-    {
-        return 0.0f;
-    }
-    if (value > limit)
-    {
-        return limit;
-    }
-    if (value < -limit)
-    {
-        return -limit;
-    }
-    return value;
 }
 
 float Gm6020::rawToAngle(uint16_t raw) const
@@ -129,7 +119,7 @@ float Gm6020::rawToAngle(uint16_t raw) const
         static_cast<int32_t>(raw) - static_cast<int32_t>(zero_raw);
     float motor_deg =
         static_cast<float>(delta) *
-        (DegPerRev / RawPerRev) *
+        (360.0f / RawPerRev) *
         static_cast<float>(angle_sign);
 
     if ((gear_ratio > 0.0f) && (gear_ratio != 1.0f))
@@ -137,20 +127,6 @@ float Gm6020::rawToAngle(uint16_t raw) const
         motor_deg /= gear_ratio;
     }
     return wrap360(motor_deg);
-}
-
-int16_t Gm6020::clampVoltage(float voltage_raw) const
-{
-    float limit = std::fabs(static_cast<float>(voltage_limit_raw));
-    if (limit > static_cast<float>(MaxVoltageRaw))
-    {
-        limit = static_cast<float>(MaxVoltageRaw);
-    }
-    if (limit < 1.0f)
-    {
-        return 0;
-    }
-    return static_cast<int16_t>(clampAbs(voltage_raw, limit));
 }
 
 void Gm6020::updateControlLimits()
@@ -185,7 +161,6 @@ void Gm6020::onRx(const CAN_RxHeaderTypeDef *header,
         static_cast<int16_t>(
             (static_cast<uint16_t>(data[2]) << 8U) |
             static_cast<uint16_t>(data[3]));
-    const bool was_online = (is_online != 0U);
 
     raw_angle = raw;
     angle_deg = rawToAngle(raw);
@@ -198,12 +173,11 @@ void Gm6020::onRx(const CAN_RxHeaderTypeDef *header,
     temperature = data[6];
     last_rx_ms = now_ms;
 
-    if (!was_online)
+    if (is_online == 0U)
     {
         target_angle_deg = angle_deg;
         requested_speed_rpm = 0.0f;
         target_speed_rpm = 0.0f;
-        requested_voltage_raw = 0;
         target_voltage = 0;
         position_pid.reset();
         speed_pid.reset();
@@ -221,19 +195,6 @@ void Gm6020::setTargetSpeed(float speed)
     requested_speed_rpm = speed;
 }
 
-void Gm6020::setTargetVoltage(int16_t voltage)
-{
-    if (voltage > MaxVoltageRaw)
-    {
-        voltage = static_cast<int16_t>(MaxVoltageRaw);
-    }
-    else if (voltage < -MaxVoltageRaw)
-    {
-        voltage = static_cast<int16_t>(-MaxVoltageRaw);
-    }
-    requested_voltage_raw = voltage;
-}
-
 void Gm6020::setControlMode(ControlMode mode)
 {
     if (mode == control_mode)
@@ -241,21 +202,13 @@ void Gm6020::setControlMode(ControlMode mode)
         return;
     }
     if ((mode != ControlMode::Position) &&
-        (mode != ControlMode::Speed) &&
-        (mode != ControlMode::Voltage))
+        (mode != ControlMode::Speed))
     {
         return;
     }
 
     disable();
-    requested_speed_rpm = 0.0f;
-    requested_voltage_raw = 0;
-    target_speed_rpm = 0.0f;
-    target_voltage = 0;
-    position_pid.reset();
-    speed_pid.reset();
     control_mode = mode;
-    sendVoltage(0);
 }
 
 void Gm6020::enable()
@@ -269,7 +222,6 @@ void Gm6020::enable()
     target_angle_deg = angle_deg;
     requested_speed_rpm = 0.0f;
     target_speed_rpm = 0.0f;
-    requested_voltage_raw = 0;
     target_voltage = 0;
     position_pid.reset();
     speed_pid.reset();
@@ -281,7 +233,6 @@ void Gm6020::disable()
     is_enabled = 0U;
     requested_speed_rpm = 0.0f;
     target_speed_rpm = 0.0f;
-    requested_voltage_raw = 0;
     target_voltage = 0;
     if (is_online != 0U)
     {
@@ -298,14 +249,7 @@ void Gm6020::controlStep(uint32_t now_ms)
         ((now_ms - last_rx_ms) > online_timeout_ms))
     {
         is_online = 0U;
-        is_enabled = 0U;
-        requested_speed_rpm = 0.0f;
-        target_speed_rpm = 0.0f;
-        requested_voltage_raw = 0;
-        target_voltage = 0;
-        position_pid.reset();
-        speed_pid.reset();
-        sendVoltage(0);
+        disable();
         return;
     }
 
@@ -346,16 +290,14 @@ void Gm6020::controlStep(uint32_t now_ms)
             voltage_cmd *= static_cast<float>(voltage_sign);
             break;
         }
-        case ControlMode::Voltage:
-            voltage_cmd =
-                static_cast<float>(requested_voltage_raw);
-            break;
         default:
             break;
     }
 
     target_speed_rpm = target_rpm;
-    target_voltage = clampVoltage(voltage_cmd);
+    target_voltage = static_cast<int16_t>(clampAbs(
+        voltage_cmd,
+        static_cast<float>(voltage_limit_raw)));
     sendVoltage(target_voltage);
 }
 
@@ -364,7 +306,6 @@ HAL_StatusTypeDef Gm6020::sendVoltage(int16_t voltage_raw)
     if ((hcan == nullptr) || (id < 1U) || (id > 7U))
     {
         last_tx_status = HAL_ERROR;
-        ++tx_error_count;
         return HAL_ERROR;
     }
 
@@ -406,27 +347,9 @@ HAL_StatusTypeDef Gm6020::sendVoltage(int16_t voltage_raw)
     header.DLC = 8U;
     header.TransmitGlobalTime = DISABLE;
 
-    last_tx_std_id = frame_id;
-    last_tx_voltage =
-        static_cast<int16_t>(limited_voltage);
-
     uint32_t tx_mailbox = 0U;
     last_tx_status =
         HAL_CAN_AddTxMessage(hcan, &header, data, &tx_mailbox);
-    std::memcpy(last_tx_data, data, sizeof(last_tx_data));
-
-    if (last_tx_status == HAL_OK)
-    {
-        ++tx_ok_count;
-    }
-    else if (last_tx_status == HAL_BUSY)
-    {
-        ++tx_busy_count;
-    }
-    else
-    {
-        ++tx_error_count;
-    }
     return last_tx_status;
 }
 

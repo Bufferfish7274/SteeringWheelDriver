@@ -1,7 +1,5 @@
 #include "VESC.hpp"
 
-#include <cstring>
-
 namespace steering
 {
 
@@ -28,12 +26,6 @@ void Vesc::init(CAN_HandleTypeDef *handle,
     is_enabled = 0U;
 
     last_tx_status = HAL_ERROR;
-    tx_ok_count = 0U;
-    tx_busy_count = 0U;
-    tx_error_count = 0U;
-    last_tx_id = 0U;
-    last_tx_erpm = 0;
-    std::memset(last_tx_data, 0, sizeof(last_tx_data));
 }
 
 void Vesc::onRx(const CAN_RxHeaderTypeDef *header,
@@ -115,7 +107,6 @@ HAL_StatusTypeDef Vesc::sendErpm(int32_t erpm)
     if (hcan == nullptr)
     {
         last_tx_status = HAL_ERROR;
-        ++tx_error_count;
         return HAL_ERROR;
     }
 
@@ -136,25 +127,9 @@ HAL_StatusTypeDef Vesc::sendErpm(int32_t erpm)
     header.DLC = 8U;
     header.TransmitGlobalTime = DISABLE;
 
-    last_tx_id = header.ExtId;
-    last_tx_erpm = erpm;
     uint32_t tx_mailbox = 0U;
     last_tx_status =
         HAL_CAN_AddTxMessage(hcan, &header, data, &tx_mailbox);
-    std::memcpy(last_tx_data, data, sizeof(last_tx_data));
-
-    if (last_tx_status == HAL_OK)
-    {
-        ++tx_ok_count;
-    }
-    else if (last_tx_status == HAL_BUSY)
-    {
-        ++tx_busy_count;
-    }
-    else
-    {
-        ++tx_error_count;
-    }
     return last_tx_status;
 }
 
