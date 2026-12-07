@@ -24,8 +24,7 @@ g_app
 | 1 | `GM_POSITION_STEP` | GM6020 位置环 | `target_angle_deg` |
 | 2 | `GM_POSITION_SINE` | GM6020 位置环 | `wave_amplitude_deg`、`wave_period_ms` |
 | 3 | `GM_SPEED` | GM6020 速度环 | `target_speed_rpm` |
-| 4 | `GM_VOLTAGE` | GM6020 直接电压 | `target_voltage_raw` |
-| 5 | `VESC_SPEED` | VESC | `target_erpm` |
+| 4 | `VESC_SPEED` | VESC | `target_erpm` |
 
 选择模式后，必须单独设置：
 
@@ -68,7 +67,7 @@ g_wheel_debug.direction_erpm = 100
 g_wheel_debug.use_ramp = 1
 g_wheel_debug.enable = 1
 ```
-- 正弦模式下 `wave_amplitude_deg` 限制到`APP_DEBUG_MAX_AMPLITUDE_DEG`，周期不小于`APP_DEBUG_MIN_PERIOD_MS`；
+- 正弦模式下 `wave_amplitude_deg` 限制到 `DebugMaxAmplitudeDeg`，周期不小于 `DebugMinPeriodMs`。
 
 ## GM6020 速度阶跃
 
@@ -83,25 +82,12 @@ g_wheel_debug.enable = 1
 实际速度目标限制到 `g_app.gm6020.max_speed_rpm`，最终电压限制到
 `g_app.gm6020.voltage_limit_raw`。
 
-## GM6020 直接电压
-
-示例配置：
-
-```text
-g_wheel_debug.mode = 4
-g_wheel_debug.target_voltage_raw = 1000
-g_wheel_debug.enable = 1
-```
-
-直发电压不经过位置环、速度环或 `voltage_sign`，适合检查功率链路和线序。
-首次测试应从较小值开始，并确认机构固定、电压限幅有效。
-
 ## VESC 速度
 
 示例配置
 
 ```text
-g_wheel_debug.mode = 5
+g_wheel_debug.mode = 4
 g_wheel_debug.target_erpm = 100
 g_wheel_debug.erpm_limit = 1000
 g_wheel_debug.enable = 1
@@ -135,12 +121,14 @@ g_wheel_debug.erpm_limit
 
 ## 串口
 
-正式固件保持原有 27 列 FireWater CSV。调试固件在前 27 列之后追加：
+正式和调试固件统一输出 13 列 FireWater CSV：
 
 ```text
-调试模式,调试使能,原始位置目标×100,方向ERPM,波形源角×100,斜坡开关,
-GM目标RPM,位置P/I/D×100,速度P/I/D×100,
-CAN1状态,CAN1错误码,CAN1空闲邮箱数,ERPM上限
+时间,故障标志,主控ERPM,主控角度码,主控目标角×100,
+坐标映射后目标角×100,AngleOpt最终舵向角×100,AngleOpt最终ERPM,
+GM6020实际角×100,GM6020转速,GM6020目标电压raw,VESC实际ERPM,
+波形源角×100
 ```
 
-角度仍按 0.01° 缩放。断开 GM6020 后应看到在线位清零、目标电压归零；恢复反馈后必须重新设置 `enable=1`。
+角度仍按 0.01° 缩放。调试参数通过 Keil Watch 查看，不进入串口。
+断开 GM6020 后应看到目标电压归零；恢复反馈后必须重新设置 `enable=1`。
