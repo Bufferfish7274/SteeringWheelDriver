@@ -9,4 +9,6 @@
 #define GPIO_PIN_6 6U
 #define GPIO_PIN_7 7U
 
+void Error_Handler(void);
+
 #endif /* MAIN_H */

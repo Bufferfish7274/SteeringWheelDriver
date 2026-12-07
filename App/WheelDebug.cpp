@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "main.h"
+
 namespace steering
 {
 
@@ -10,26 +12,34 @@ namespace
 
 constexpr float TwoPi = 6.283185307179586f;
 
-} // namespace
-
-extern "C"
+bool isValidConfig(const WheelDebugConfig &config)
 {
-steering::WheelDebugInput g_wheel_debug = {};
+    return (config.use_ramp <= 1U) &&
+           (config.erpm_limit >= 0) &&
+           (config.min_period_ms > 0U) &&
+           (config.wave_period_ms >= config.min_period_ms) &&
+           std::isfinite(config.max_amplitude_deg) &&
+           (config.max_amplitude_deg > 0.0f) &&
+           std::isfinite(config.wave_amplitude_deg) &&
+           (std::fabs(config.wave_amplitude_deg) <=
+            config.max_amplitude_deg) &&
+           std::isfinite(config.target_angle_deg) &&
+           std::isfinite(config.target_speed_rpm);
 }
 
-bool WheelDebug::isValidMode(WheelDebugMode mode)
+bool isValidMode(WheelDebugMode mode)
 {
     return static_cast<uint8_t>(mode) <=
            static_cast<uint8_t>(WheelDebugMode::VescSpeed);
 }
 
-bool WheelDebug::isPositionMode(WheelDebugMode mode)
+bool isPositionMode(WheelDebugMode mode)
 {
     return (mode == WheelDebugMode::GmPositionStep) ||
            (mode == WheelDebugMode::GmPositionSine);
 }
 
-float WheelDebug::clampAbs(float value, float limit)
+float clampAbs(float value, float limit)
 {
     if (limit <= 0.0f)
     {
@@ -46,7 +56,7 @@ float WheelDebug::clampAbs(float value, float limit)
     return value;
 }
 
-float WheelDebug::wrap360(float angle_deg)
+float wrap360(float angle_deg)
 {
     angle_deg = std::fmod(angle_deg, 360.0f);
     if (angle_deg < 0.0f)
@@ -54,6 +64,13 @@ float WheelDebug::wrap360(float angle_deg)
         angle_deg += 360.0f;
     }
     return angle_deg;
+}
+
+} // namespace
+
+extern "C"
+{
+steering::WheelDebugInput g_wheel_debug = {};
 }
 
 void WheelDebug::reset(WheelDebugRuntime &runtime)
@@ -73,13 +90,17 @@ void WheelDebug::init(WheelDebugInput &debug,
                       WheelDebugRuntime &runtime,
                       const WheelDebugConfig &config)
 {
+    if (!isValidConfig(config))
+    {
+        Error_Handler();
+        return;
+    }
+
     debug.mode = WheelDebugMode::Disabled;
     debug.enable = 0U;
     debug.target_angle_deg = config.target_angle_deg;
     debug.direction_erpm = config.direction_erpm;
     debug.target_speed_rpm = config.target_speed_rpm;
-    debug.target_voltage_raw =
-        static_cast<int16_t>(config.target_voltage_raw);
     debug.target_erpm = config.target_erpm;
     debug.erpm_limit = config.erpm_limit;
     debug.use_ramp = config.use_ramp;
@@ -198,11 +219,6 @@ bool WheelDebug::usesGmPosition(WheelDebugMode mode)
 bool WheelDebug::usesGmSpeed(WheelDebugMode mode)
 {
     return mode == WheelDebugMode::GmSpeed;
-}
-
-bool WheelDebug::usesGmVoltage(WheelDebugMode mode)
-{
-    return mode == WheelDebugMode::GmVoltage;
 }
 
 bool WheelDebug::usesVesc(WheelDebugMode mode)

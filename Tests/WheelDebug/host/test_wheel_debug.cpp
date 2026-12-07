@@ -6,15 +6,17 @@
 
 static uint32_t g_failures;
 
-static void InitDebug(steering::WheelDebugInput &debug,
-                      steering::WheelDebugRuntime &runtime,
-                      steering::SetpointRamp &ramp)
+void Error_Handler(void)
+{
+    g_failures++;
+}
+
+static steering::WheelDebugConfig MakeConfig()
 {
     steering::WheelDebugConfig config = {};
     config.target_angle_deg = 0.0f;
     config.direction_erpm = 0;
     config.target_speed_rpm = 50.0f;
-    config.target_voltage_raw = 0;
     config.target_erpm = 0;
     config.erpm_limit = 1000;
     config.use_ramp = 1U;
@@ -22,7 +24,16 @@ static void InitDebug(steering::WheelDebugInput &debug,
     config.wave_period_ms = 4000U;
     config.min_period_ms = 200U;
     config.max_amplitude_deg = 180.0f;
-    steering::SetpointRampConfig ramp_config = {};
+
+    return config;
+}
+
+static void InitDebug(steering::WheelDebugInput &debug,
+                      steering::WheelDebugRuntime &runtime,
+                      steering::SetpointRamp &ramp)
+{
+    steering::WheelDebugConfig config = MakeConfig();
+    steering::SetpointRamp::Config ramp_config = {};
     ramp_config.max_speed_deg_s = 790.0f;
     ramp_config.max_accel_deg_s2 = 4000.0f;
 
@@ -77,6 +88,24 @@ static void Test_InitAndModeChange(void)
           "invalid mode falls back to disabled");
     Check(debug.enable == 0U,
           "invalid mode clears enable");
+}
+
+static void Test_DefaultConfig(void)
+{
+    const steering::WheelDebugConfig config = {};
+
+    Check(config.target_angle_deg == 0.0f,
+          "default debug angle");
+    Check(config.direction_erpm == 0,
+          "default debug direction ERPM");
+    Check(config.target_speed_rpm == 50.0f,
+          "default debug speed");
+    Check(config.target_erpm == 0,
+          "default debug VESC target");
+    Check(config.erpm_limit == 1000,
+          "default debug ERPM limit");
+    Check(config.use_ramp == 1U,
+          "default debug ramp");
 }
 
 static void Test_PositionOptimizationAndRamp(void)
@@ -154,11 +183,36 @@ static void Test_SineLimits(void)
           "watch amplitude value not overwritten");
 }
 
+static void Test_ConfigValidation(void)
+{
+    steering::WheelDebugInput debug;
+    steering::WheelDebugRuntime runtime;
+    steering::WheelDebugConfig config = MakeConfig();
+    uint32_t failures_before;
+
+    config.min_period_ms = 0U;
+    failures_before = g_failures;
+    steering::WheelDebug::init(debug, runtime, config);
+    Check(g_failures == failures_before + 1U,
+          "zero minimum period is rejected");
+    g_failures = failures_before;
+
+    config = MakeConfig();
+    config.wave_amplitude_deg = 200.0f;
+    failures_before = g_failures;
+    steering::WheelDebug::init(debug, runtime, config);
+    Check(g_failures == failures_before + 1U,
+          "amplitude above configured maximum is rejected");
+    g_failures = failures_before;
+}
+
 int main()
 {
     Test_InitAndModeChange();
+    Test_DefaultConfig();
     Test_PositionOptimizationAndRamp();
     Test_SineLimits();
+    Test_ConfigValidation();
 
     if (g_failures != 0U)
     {

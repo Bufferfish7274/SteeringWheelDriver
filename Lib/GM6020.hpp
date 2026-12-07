@@ -19,8 +19,7 @@ public:
     enum class ControlMode : uint8_t
     {
         Position = 0U,
-        Speed,
-        Voltage
+        Speed
     };
 
     /**
@@ -79,13 +78,11 @@ public:
     void setTargetAngle(float angle_deg);
 
     /**
-    * @brief 设置目标速度和设置目标电压的函数
+    * @brief 设置目标速度
     * @param speed_rpm
-    * @param voltage_raw 
-    * @note 同上，只改参数，不做闭环，电压有限幅
+    * @note 只改参数，不做闭环
     */
     void setTargetSpeed(float speed_rpm);
-    void setTargetVoltage(int16_t voltage_raw);
     
     /**
     * @brief 设置控制模式
@@ -102,7 +99,6 @@ public:
     static float wrap180(float angle_deg);
 
     static constexpr float RawPerRev = 8192.0f;
-    static constexpr float DegPerRev = 360.0f;
     static constexpr int32_t MaxVoltageRaw = 25000;
 
     CAN_HandleTypeDef *hcan;
@@ -125,16 +121,9 @@ public:
     float target_angle_deg;
     float requested_speed_rpm;
     float target_speed_rpm;
-    int16_t requested_voltage_raw;
     int16_t target_voltage;
 
     HAL_StatusTypeDef last_tx_status;
-    uint32_t tx_ok_count;
-    uint32_t tx_busy_count;
-    uint32_t tx_error_count;
-    uint32_t last_tx_std_id;
-    int16_t last_tx_voltage;
-    uint8_t last_tx_data[8];
 
     float max_speed_rpm;
     int16_t voltage_limit_raw;
@@ -144,10 +133,7 @@ public:
     Pid speed_pid;
 
 private:
-    static float wrap360(float angle_deg);
-    static float clampAbs(float value, float limit);
     float rawToAngle(uint16_t raw_angle) const;
-    int16_t clampVoltage(float voltage_raw) const;
     void updateControlLimits();
 };
 

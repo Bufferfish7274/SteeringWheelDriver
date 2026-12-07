@@ -219,13 +219,6 @@ static void Test_VoltagePacking(void)
           "ID1 unused slots zero");
     Check(motor.last_tx_status == HAL_OK,
           "TX status recorded");
-    Check(motor.tx_ok_count == 1U,
-          "TX success counter");
-    Check(motor.last_tx_voltage == 1234,
-          "last TX voltage recorded");
-    Check((motor.last_tx_data[0] == 0x04U) &&
-          (motor.last_tx_data[1] == 0xD2U),
-          "last TX data recorded");
 
     InitMotor(motor, &can1, 5U, 0U, 1, 1, 1.0f);
     Check(motor.sendVoltage(1234) == HAL_OK,
@@ -356,22 +349,7 @@ static void Test_ConfigAndControlModes(void)
     Check(motor.target_voltage != 0,
           "speed mode drives the speed PID");
 
-    motor.setControlMode(steering::Gm6020::ControlMode::Voltage);
-    Check(motor.is_enabled == 0U,
-          "voltage mode starts disabled");
-    motor.enable();
-    motor.setTargetVoltage(8000);
-    motor.controlStep(100U);
-    Check(motor.target_speed_rpm == 0.0f,
-          "voltage mode bypasses speed PID");
-    Check(motor.target_voltage == 5000,
-          "voltage mode applies runtime limit");
-    Check(motor.last_tx_voltage == 5000,
-          "voltage mode ignores negative voltage sign");
-
     motor.setControlMode(steering::Gm6020::ControlMode::Position);
-    Check(motor.requested_voltage_raw == 0,
-          "mode change clears voltage request");
     Check(motor.is_enabled == 0U,
           "position mode starts disabled");
 }
@@ -383,12 +361,11 @@ static void Test_ControlModeTimeouts(void)
     steering::Gm6020::ControlMode modes[] =
     {
         steering::Gm6020::ControlMode::Position,
-        steering::Gm6020::ControlMode::Speed,
-        steering::Gm6020::ControlMode::Voltage
+        steering::Gm6020::ControlMode::Speed
     };
     uint32_t i;
 
-    for (i = 0U; i < 3U; i++)
+    for (i = 0U; i < 2U; i++)
     {
         InitMotor(motor, &can1, 1U, 0U, 1, 1, 1.0f);
         motor.is_online = 1U;
@@ -399,7 +376,6 @@ static void Test_ControlModeTimeouts(void)
         motor.enable();
         motor.setTargetAngle(20.0f);
         motor.setTargetSpeed(50.0f);
-        motor.setTargetVoltage(1000);
 
         motor.controlStep(30U);
         Check(motor.is_online == 1U,
@@ -414,8 +390,6 @@ static void Test_ControlModeTimeouts(void)
               "timeout clears voltage");
         Check(motor.requested_speed_rpm == 0.0f,
               "timeout clears speed request");
-        Check(motor.requested_voltage_raw == 0,
-              "timeout clears voltage request");
         Check((g_last_tx_data[0] == 0U) &&
               (g_last_tx_data[1] == 0U),
               "timeout sends zero output");
@@ -473,8 +447,16 @@ static void Test_ConfigValidation(void)
     config.control_dt_s = 0.0f;
     failures_before = g_failures;
     motor.init(&can1, config);
-    Check(g_failures == failures_before + 1U,
-          "zero control period is rejected");
+    Check(g_failures > failures_before,
+          "zero control period is rejected by PID");
+    g_failures = failures_before;
+
+    config = MakeConfig();
+    config.position.kp = -1.0f;
+    failures_before = g_failures;
+    motor.init(&can1, config);
+    Check(g_failures > failures_before,
+          "negative PID gain is rejected");
     g_failures = failures_before;
 
     config = MakeConfig();

@@ -2,6 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 $libPath = Join-Path $projectRoot "Lib"
+$stubPath = Join-Path $PSScriptRoot "stubs"
 $source = Join-Path $PSScriptRoot "test_setpoint_ramp.cpp"
 $exe = Join-Path $env:TEMP "setpoint_ramp_host_test.exe"
 
@@ -12,6 +13,7 @@ $exe = Join-Path $env:TEMP "setpoint_ramp_host_test.exe"
     -Werror `
     -fno-exceptions `
     -fno-rtti `
+    -I $stubPath `
     -I $libPath `
     $source `
     (Join-Path $libPath "SetpointRamp.cpp") `

@@ -21,7 +21,7 @@ C/C++ ABI 边界、配置单次注入和正式/调试控制器编译期切换。
 | 目录 | 主要覆盖 |
 | --- | --- |
 | `Tests/App` | 调试与正式构建、CAN1/CAN2、配置注入、整轮安全、超时恢复 |
-| `Tests/GM6020` | 角度换算、Pid、三种控制模式、CAN 打包、配置校验 |
+| `Tests/GM6020` | 角度换算、Pid、位置/速度控制模式、CAN 打包、配置校验 |
 | `Tests/VESC` | 状态解码、ERPM 发送、在线超时和非法配置 |
 | `Tests/MasterCan` | 控制/心跳解析、持久目标、链路超时和时间回绕 |
 | `Tests/WheelDebug` | Watch 模式、阶跃/正弦、AngleOpt 和共享斜坡 |
@@ -58,8 +58,7 @@ D:\keil5\UV4\UV4.exe -b MDK-ARM\SteeringWheelDriver.uvprojx -j0 -o build.log
 - `g_app` 和 `g_wheel_debug` 位于 `.bss`；
 - 正式版使用 `0x101`/`0x102` 组控制、`0x111`/`0x112` 组心跳、
   DLC 8 和每轮 4 字节槽位；
-- 正式版 27 列遥测不变；
-- 调试版前 27 列及附加列顺序不变；
+- 正式版和调试版统一输出 13 列遥测；
 - 无堆分配和非必要动态初始化；
 - RAM 总量不超过 2.0 AC5 基线的合理范围。
 

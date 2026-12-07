@@ -36,8 +36,10 @@ max_accel_deg_s2   加速度上限
 ## 参数来源
 
 斜坡模块不提供产品默认参数。`AppConfig.h` 定义当前最大角速度和最大
-角加速度，`WheelApp.cpp` 将它们组装为 `SetpointRampConfig` 后传入
+角加速度，`WheelApp.cpp` 将它们组装为 `SetpointRamp::Config` 后传入
 `SetpointRamp::init()`。正式控制和调试位置模式共用同一个斜坡对象。
+最大角速度和最大角加速度必须为有限正数，否则初始化进入
+`Error_Handler()`。
 
 ## API 生命周期
 
@@ -56,4 +58,4 @@ max_accel_deg_s2   加速度上限
 powershell -ExecutionPolicy Bypass -File .\Tests\SetpointRamp\host\run.ps1
 ```
 
-测试覆盖边界角、速度上限、加速度上限、跨 0° 和重置行为。
+测试覆盖边界角、速度上限、加速度上限、跨 0°、重置和非法配置拒绝。

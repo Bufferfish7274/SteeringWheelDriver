@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "main.h"
+
 namespace steering
 {
 
@@ -10,31 +12,36 @@ namespace
 
 constexpr float AngleEpsDeg = 0.05f;
 constexpr float VelocityEpsDegS = 0.5f;
-constexpr float DegPerRev = 360.0f;
 
-} // namespace
-
-float SetpointRamp::wrap360(float angle_deg)
+bool isValidConfig(const SetpointRamp::Config &config)
 {
-    angle_deg = std::fmod(angle_deg, DegPerRev);
+    return std::isfinite(config.max_speed_deg_s) &&
+           (config.max_speed_deg_s > 0.0f) &&
+           std::isfinite(config.max_accel_deg_s2) &&
+           (config.max_accel_deg_s2 > 0.0f);
+}
+
+float wrap360(float angle_deg)
+{
+    angle_deg = std::fmod(angle_deg, 360.0f);
     if (angle_deg < 0.0f)
     {
-        angle_deg += DegPerRev;
+        angle_deg += 360.0f;
     }
     return angle_deg;
 }
 
-float SetpointRamp::wrap180(float angle_deg)
+float wrap180(float angle_deg)
 {
     angle_deg = wrap360(angle_deg);
     if (angle_deg >= 180.0f)
     {
-        angle_deg -= DegPerRev;
+        angle_deg -= 360.0f;
     }
     return angle_deg;
 }
 
-float SetpointRamp::clamp(float value, float limit)
+float clamp(float value, float limit)
 {
     if (value > limit)
     {
@@ -47,11 +54,19 @@ float SetpointRamp::clamp(float value, float limit)
     return value;
 }
 
+} // namespace
+
 void SetpointRamp::init(float initial_angle_deg,
-                        const SetpointRampConfig &config)
+                        const Config &config)
 {
-    max_speed_deg_s = std::fabs(config.max_speed_deg_s);
-    max_accel_deg_s2 = std::fabs(config.max_accel_deg_s2);
+    if (!isValidConfig(config))
+    {
+        Error_Handler();
+        return;
+    }
+
+    max_speed_deg_s = config.max_speed_deg_s;
+    max_accel_deg_s2 = config.max_accel_deg_s2;
 
     desired_angle_deg = wrap360(initial_angle_deg);
     output_angle_deg = desired_angle_deg;

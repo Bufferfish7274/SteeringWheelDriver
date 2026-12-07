@@ -14,4 +14,5 @@ powershell -ExecutionPolicy Bypass -File .\Tests\WheelDebug\host\run.ps1
 - 方向 ERPM 驱动的 180° 等价目标选择；
 - 位置阶跃的斜坡开关；
 - 正弦从当前位置起相、配置化幅值和周期安全处理；
+- 非正最小周期和超幅值配置被拒绝；
 - 输出角度持续归一化。

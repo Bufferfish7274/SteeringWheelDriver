@@ -181,23 +181,19 @@ static void Test_TxPacket(void)
     Check(g_tx_data[4] == 0U && g_tx_data[5] == 0U &&
           g_tx_data[6] == 0U && g_tx_data[7] == 0U,
           "SET_RPM tail bytes zero");
-    Check(vesc.last_tx_id == 0x343U, "last TX ID recorded");
-    Check(vesc.last_tx_erpm == 1234, "last TX ERPM recorded");
 }
 
-static void Test_DisableAndCounters(void)
+static void Test_DisableAndTxStatus(void)
 {
     steering::Vesc vesc;
     CAN_HandleTypeDef can1 = {&VESC_STUB_CAN1};
-    uint32_t before;
 
     InitVesc(vesc, &can1);
     g_tx_result = HAL_BUSY;
-    before = vesc.tx_busy_count;
     Check(vesc.sendErpm(100) == HAL_BUSY,
           "busy status returned");
-    Check(vesc.tx_busy_count == before + 1U,
-          "busy counter increments");
+    Check(vesc.last_tx_status == HAL_BUSY,
+          "busy status recorded");
 
     g_tx_result = HAL_OK;
     vesc.enable();
@@ -230,7 +226,7 @@ int main()
     Test_StatusDecode();
     Test_TimeoutBoundary();
     Test_TxPacket();
-    Test_DisableAndCounters();
+    Test_DisableAndTxStatus();
     Test_ConfigValidation();
 
     if (g_failures != 0U)

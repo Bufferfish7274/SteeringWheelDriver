@@ -51,35 +51,10 @@ inline constexpr uint32_t MasterLinkTimeoutMs = 500U;
 inline constexpr float RampMaxSpeedDegS = 790.0f;
 inline constexpr float RampMaxAccelDegS2 = 4000.0f;
 
-inline constexpr float DebugDefaultAngleDeg = 0.0f;
-inline constexpr int32_t DebugDefaultDirectionErpm = 0;
-inline constexpr float DebugDefaultSpeedRpm = 50.0f;
-inline constexpr int32_t DebugDefaultVoltageRaw = 0;
-inline constexpr int32_t DebugDefaultTargetErpm = 0;
-inline constexpr int32_t DebugDefaultErpmLimit = 1000;
-inline constexpr uint8_t DebugDefaultUseRamp = 1U;
 inline constexpr float DebugDefaultAmplitudeDeg = 30.0f;
 inline constexpr uint32_t DebugDefaultPeriodMs = 4000U;
 inline constexpr uint32_t DebugMinPeriodMs = 200U;
 inline constexpr float DebugMaxAmplitudeDeg = 180.0f;
-
-inline constexpr uint32_t SelfTestMs = 500U;
-inline constexpr uint32_t TelemetryMs = 20U;
-inline constexpr uint32_t LedUpdateMs = 10U;
-inline constexpr uint32_t DebugHeartbeatMs = 500U;
-
-inline constexpr uint16_t LedMasterPin = GPIO_PIN_4;
-inline constexpr uint16_t LedVescPin = GPIO_PIN_5;
-inline constexpr uint16_t LedEnablePin = GPIO_PIN_6;
-inline constexpr uint16_t LedGm6020Pin = GPIO_PIN_7;
-
-inline constexpr uint32_t FaultMasterLink = 0x00000001U;
-inline constexpr uint32_t FaultNoControl = 0x00000002U;
-inline constexpr uint32_t FaultGm6020Offline = 0x00000004U;
-inline constexpr uint32_t FaultVescOffline = 0x00000008U;
-inline constexpr uint32_t FaultNeedFresh = 0x00000010U;
-inline constexpr uint32_t FaultGm6020Tx = 0x00000020U;
-inline constexpr uint32_t FaultVescTx = 0x00000040U;
 
 } // namespace steering::config
 

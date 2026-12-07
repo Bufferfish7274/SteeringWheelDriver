@@ -3,30 +3,9 @@
 
 #include <cstdint>
 
-/**
- * @file Pid.hpp
- * @brief 带积分分离和条件抗饱和的单通道位置式 PID。
- *
- * Pid::Config 只保存静态参数，Pid 保存运行状态并执行周期计算。配置在
- * Pid::init() 中一次性注入，之后每个控制周期调用 Pid::update()。
- */
-
 namespace steering
 {
 
-/**
- * @brief 一个具有独立运行状态的位置式 PID 控制器。
- *
- * Pid 不得按值复制。对象创建和配置完成是两个阶段：
- * 1. 默认构造只建立对象存储；
- * 2. init() 写入参数并清除运行状态。
- *
- * 完成 init() 后，才能在控制周期中调用 update()。控制周期 dt 必须为
- * 正值；init() 不会用隐藏的默认值替代非法或未配置的周期。
- *
- * 为保持 Keil Watch 的现有调参路径，调参和诊断字段均为 public。正式
- * 运行时仍应把它们视为控制器内部状态，只允许本模块方法修改。
- */
 class Pid
 {
 public:
@@ -53,7 +32,7 @@ public:
          */
         float integral_max;
 
-        /** 非 0 时启用积分分离，即大误差阶段暂停本周期积分。 */
+        /** 非 0 时启用积分分离。 */
         uint8_t integral_separation;
 
         /** 积分分离阈值，单位与输入误差相同。 */
@@ -74,8 +53,9 @@ public:
      * @brief 注入配置并清除运行状态。
      * @param config PID 静态参数。
      * @param control_dt_s 控制周期，单位秒，必须为正值。
-     * @param output_limit 输出绝对值上限，函数内部取绝对值。
-     * @note integral_max 和 separation_threshold 也会被规范化为绝对值。
+     * @param output_limit 输出绝对值上限，必须为非负有限值。
+     * @note 配置、控制周期和输出限幅由本函数自行检查；非法输入进入
+     * Error_Handler()。
      */
     void init(const Config &config,
               float control_dt_s,
@@ -83,19 +63,11 @@ public:
 
     /**
      * @brief 清除误差、积分、微分和输出，但保留整定参数。
-     * @note 首次使能、故障恢复或控制器模式切换时必须调用。
      */
     void reset();
 
     /**
      * @brief 使用调用者已经处理好的误差执行一次 PID 计算。
-     *
-     * 角度控制应先计算最短角误差，再调用本函数：
-     * @code
-     * const float error = wrap180(target_angle - current_angle);
-     * const float output = pid.update(error);
-     * @endcode
-     *
      * @param error 当前误差，单位由调用者定义。
      * @return 经过 output_max 限幅的控制输出。
      */
@@ -103,10 +75,6 @@ public:
 
     /**
      * @brief 使用 target-feedback 作为误差执行一次 PID 计算。
-     *
-     * 本入口适合 RPM、电流等线性量。周期性角度不能直接使用本入口，
-     * 因为 359° 与 1° 的普通差值不是最短角误差。
-     *
      * @param target 当前目标值。
      * @param feedback 当前反馈值。
      * @return 经过 output_max 限幅的控制输出。
