@@ -5,10 +5,13 @@
 
 #include "AppConfig.hpp"
 #include "GM6020.hpp"
-#include "SetpointRamp.hpp"
 #include "StatusLeds.hpp"
 #include "Telemetry.hpp"
 #include "VESC.hpp"
+
+#if WHEEL_BUILD_DEBUG || WHEEL_PRODUCTION_USE_RAMP
+#include "SetpointRamp.hpp"
+#endif
 
 #if !WHEEL_BUILD_DEBUG
 #include "MasterCan.hpp"
@@ -46,7 +49,9 @@ public:
 
     Gm6020 gm6020;
     Vesc vesc;
+#if WHEEL_BUILD_DEBUG || WHEEL_PRODUCTION_USE_RAMP
     SetpointRamp target_ramp;
+#endif
 
 #if !WHEEL_BUILD_DEBUG
     MasterCan master;

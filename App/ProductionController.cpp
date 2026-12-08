@@ -42,7 +42,9 @@ void ProductionController::applyPendingControl(WheelApp &app)
     {
         app.gm6020.enable();
         app.vesc.enable();
+#if WHEEL_PRODUCTION_USE_RAMP
         app.target_ramp.reset(app.gm6020.angle_deg);
+#endif
         app.wheel_active = 1U;
     }
 
@@ -51,7 +53,9 @@ void ProductionController::applyPendingControl(WheelApp &app)
     app.final_target_erpm = result.target_erpm;
     app.angle_reversed = result.reversed;
 
+#if WHEEL_PRODUCTION_USE_RAMP
     app.target_ramp.setDesired(result.target_angle_deg);
+#endif
     app.vesc.setTargetErpm(result.target_erpm);
     app.control_pending = 0U;
 }
@@ -88,8 +92,13 @@ void ProductionController::step(WheelApp &app)
 
         if (app.wheel_active != 0U)
         {
+#if WHEEL_PRODUCTION_USE_RAMP
             app.target_ramp.update(config::ControlDtS);
             app.gm6020.setTargetAngle(app.target_ramp.output());
+#else
+            app.gm6020.setTargetAngle(
+                app.final_target_angle_deg);
+#endif
         }
     }
 
