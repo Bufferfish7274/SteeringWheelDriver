@@ -10,6 +10,7 @@ namespace steering
 namespace
 {
 
+#if WHEEL_BUILD_DEBUG || WHEEL_PRODUCTION_USE_RAMP
 constexpr SetpointRamp::Config makeRampConfig()
 {
     SetpointRamp::Config config = {};
@@ -17,6 +18,7 @@ constexpr SetpointRamp::Config makeRampConfig()
     config.max_accel_deg_s2 = config::RampMaxAccelDegS2;
     return config;
 }
+#endif
 
 constexpr Vesc::Config makeVescConfig()
 {
@@ -59,7 +61,9 @@ constexpr Gm6020::Config makeGm6020Config()
     return config;
 }
 
+#if WHEEL_BUILD_DEBUG || WHEEL_PRODUCTION_USE_RAMP
 constexpr SetpointRamp::Config RampConfig = makeRampConfig();
+#endif
 constexpr Gm6020::Config Gm6020Config = makeGm6020Config();
 constexpr Vesc::Config VescConfig = makeVescConfig();
 
@@ -153,7 +157,9 @@ void WheelApp::init(CAN_HandleTypeDef *local_can,
 
     gm6020.init(hcan1, Gm6020Config);
     vesc.init(hcan1, VescConfig);
+#if WHEEL_BUILD_DEBUG || WHEEL_PRODUCTION_USE_RAMP
     target_ramp.init(0.0f, RampConfig);
+#endif
 
 #if WHEEL_BUILD_DEBUG
     WheelDebug::init(g_wheel_debug, debug_runtime, DebugConfig);

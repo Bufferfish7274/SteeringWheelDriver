@@ -9,8 +9,17 @@
 #define WHEEL_BUILD_DEBUG 1
 #endif
 
+#ifndef WHEEL_PRODUCTION_USE_RAMP
+#define WHEEL_PRODUCTION_USE_RAMP 1
+#endif
+
 #if (WHEEL_BUILD_DEBUG != 0) && (WHEEL_BUILD_DEBUG != 1)
 #error "WHEEL_BUILD_DEBUG must be 0 or 1"
+#endif
+
+#if (WHEEL_PRODUCTION_USE_RAMP != 0) && \
+    (WHEEL_PRODUCTION_USE_RAMP != 1)
+#error "WHEEL_PRODUCTION_USE_RAMP must be 0 or 1"
 #endif
 
 namespace steering::config
@@ -48,8 +57,10 @@ inline constexpr uint32_t Gm6020OnlineTimeoutMs = 20U;
 inline constexpr uint32_t VescOnlineTimeoutMs = 100U;
 inline constexpr uint32_t MasterLinkTimeoutMs = 500U;
 
+#if WHEEL_BUILD_DEBUG || WHEEL_PRODUCTION_USE_RAMP
 inline constexpr float RampMaxSpeedDegS = 790.0f;
 inline constexpr float RampMaxAccelDegS2 = 4000.0f;
+#endif
 
 inline constexpr float DebugDefaultAmplitudeDeg = 30.0f;
 inline constexpr uint32_t DebugDefaultPeriodMs = 4000U;

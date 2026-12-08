@@ -40,8 +40,8 @@ powershell -ExecutionPolicy Bypass -File .\Tests\AngleOpt\host\run.ps1
 powershell -ExecutionPolicy Bypass -File .\Tests\SetpointRamp\host\run.ps1
 ```
 
-`Tests/App/host/run.ps1` 会分别构建并运行
-`WHEEL_BUILD_DEBUG=1` 与 `WHEEL_BUILD_DEBUG=0`。
+`Tests/App/host/run.ps1` 会覆盖
+`WHEEL_BUILD_DEBUG=0/1` 与 `WHEEL_PRODUCTION_USE_RAMP=0/1` 的四种组合。
 
 ## 目标机验收
 

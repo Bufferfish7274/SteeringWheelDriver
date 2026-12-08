@@ -8,8 +8,6 @@ $source = Join-Path $PSScriptRoot "test_app.cpp"
 $sources = @(
     (Join-Path $appPath "WheelApp.cpp")
     (Join-Path $appPath "WheelAppApi.cpp")
-    (Join-Path $appPath "WheelDebug.cpp")
-    (Join-Path $appPath "DebugController.cpp")
     (Join-Path $appPath "ProductionController.cpp")
     (Join-Path $appPath "Telemetry.cpp")
     (Join-Path $appPath "StatusLeds.cpp")
@@ -19,12 +17,22 @@ $sources = @(
     (Join-Path $libPath "Pid.cpp")
     (Join-Path $libPath "BspCan.cpp")
     (Join-Path $libPath "AngleOpt.cpp")
-    (Join-Path $libPath "SetpointRamp.cpp")
 )
 
-function Invoke-AppTest([int]$DebugBuild)
+function Invoke-AppTest(
+    [int]$DebugBuild,
+    [int]$ProductionUseRamp)
 {
-    $exe = Join-Path $env:TEMP "app_$($DebugBuild)_host_test.exe"
+    $exe = Join-Path $env:TEMP `
+        "app_$($DebugBuild)_$($ProductionUseRamp)_host_test.exe"
+    $testSources = @($sources)
+    if ($DebugBuild -ne 0) {
+        $testSources += Join-Path $appPath "WheelDebug.cpp"
+        $testSources += Join-Path $appPath "DebugController.cpp"
+    }
+    if (($DebugBuild -ne 0) -or ($ProductionUseRamp -ne 0)) {
+        $testSources += Join-Path $libPath "SetpointRamp.cpp"
+    }
 
     & g++ `
         -std=c++17 `
@@ -34,11 +42,12 @@ function Invoke-AppTest([int]$DebugBuild)
         -fno-exceptions `
         -fno-rtti `
         "-DWHEEL_BUILD_DEBUG=$DebugBuild" `
+        "-DWHEEL_PRODUCTION_USE_RAMP=$ProductionUseRamp" `
         -I $stubPath `
         -I $appPath `
         -I $libPath `
         $source `
-        $sources `
+        $testSources `
         -lm `
         -o $exe
 
@@ -57,9 +66,18 @@ function Invoke-AppTest([int]$DebugBuild)
 }
 
 $script:appTestExitCode = 1
-Invoke-AppTest 1
-if ($script:appTestExitCode -eq 0) {
-    Invoke-AppTest 0
+$cases = @(
+    @(1, 1),
+    @(1, 0),
+    @(0, 1),
+    @(0, 0)
+)
+
+foreach ($case in $cases) {
+    Invoke-AppTest $case[0] $case[1]
+    if ($script:appTestExitCode -ne 0) {
+        break
+    }
 }
 
 exit $script:appTestExitCode

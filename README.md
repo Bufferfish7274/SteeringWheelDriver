@@ -52,6 +52,15 @@
 配置集中在 [AppConfig.hpp](App/AppConfig.hpp)。修改机械零位、设备 ID、
 PID、斜坡或安全限幅时，应优先修改这些宏，不要在业务函数中写死。
 
+正式版是否使用位置斜坡由 `WHEEL_PRODUCTION_USE_RAMP` 控制：
+
+- `WHEEL_PRODUCTION_USE_RAMP=1`：GM6020 目标角经过位置斜坡，默认值；
+- `WHEEL_PRODUCTION_USE_RAMP=0`：正式版裁掉 `target_ramp` 和斜坡参数，
+  `AngleOpt` 最终目标角直接进入 GM6020 位置环。
+
+该宏只影响 `WHEEL_BUILD_DEBUG=0` 的正式构建。调参构建始终保留
+`g_wheel_debug.use_ramp` 运行时开关。
+
 ## 模块文档
 
 各生产模块的接口、算法和约束见 [Lib/Docs/README.md](Lib/Docs/README.md)。
@@ -61,7 +70,7 @@ PID、斜坡或安全限幅时，应优先修改这些宏，不要在业务函�
 `main.c` 只保留外设初始化和 App 调用。启动顺序为：
 
 1. 初始化 GPIO、CAN1、CAN2、TIM6 和 USART1；
-2. `WheelApp_Init()` 初始化 GM6020、VESC、位置斜坡和构建对应的输入层；
+2. `WheelApp_Init()` 初始化 GM6020、VESC、按宏启用的位置斜坡和构建对应的输入层；
 3. `WheelApp_Start()` 启动 CAN1，正式版继续启动 CAN2，并只接收本轮所属组的控制和心跳 ID；
 4. 最后启动 TIM6 1 kHz 中断；
 5. 主循环只调用 `WheelApp_Loop()`，由 App 调度 LED 和串口遥测。
@@ -92,7 +101,7 @@ WAIT_COMMAND ──收到新控制帧──▶ ACTIVE
 主控目标角
   → 坐标映射
   → AngleOpt 选择最终舵向与 ERPM 符号
-  → GM6020 位置斜坡 + 位置环
+  → GM6020 可选位置斜坡 + 位置环
   → VESC 内置速度环
 ```
 
@@ -169,13 +178,14 @@ B: (target_angle + 180°, -target_erpm)
 该比较使用最短角距离，等价于同时考虑候选角的 `±360°` 副本。ERPM 为 0
 时两个方案仍参与比较；选择 B 后舵向目标取 180° 等价朝向，ERPM 保持 0。
 
-GM6020 目标角经过位置斜坡：
+`WHEEL_PRODUCTION_USE_RAMP=1` 时，GM6020 目标角经过位置斜坡：
 
 - 最大角速度：`790 °/s`；
 - 最大角加速度：`4000 °/s²`。
 
 斜坡只作用于 GM6020 目标角。VESC ERPM 按主控命令直接输出，不在本模块
-再次限幅。
+再次限幅。`WHEEL_PRODUCTION_USE_RAMP=0` 时不创建斜坡对象，也不执行斜坡
+限速，`AngleOpt` 最终目标角会在下一个 1 ms 控制周期直接送入位置环。
 
 ## 机械零位校准
 
@@ -296,8 +306,12 @@ MDK-ARM/SteeringWheelDriver.uvprojx
 - `WHEEL_BUILD_DEBUG=1`：只启动 CAN1，通过 Watch 中的
   `g_wheel_debug` 选择调试模式。
 
+正式构建通过 `WHEEL_PRODUCTION_USE_RAMP` 选择是否保留位置斜坡；该宏只能
+为 `0` 或 `1`。调参构建不受该宏影响，仍由 `g_wheel_debug.use_ramp`
+逐次选择是否使用斜坡。
+
 修改宏后重新编译并烧录同一个目标。不要在 Keil 的 Preprocessor Symbols
-中重复定义该宏。
+中重复定义这些宏。
 
 测试和烧录步骤见 [调试模式说明](Docs/DebugMode.md)。板级测试不再使用
 独立测试壳；CAN、TIM6、USART1 回调统一由 `main.c` 转发给 App。

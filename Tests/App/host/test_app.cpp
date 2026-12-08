@@ -298,12 +298,14 @@ static int RunDebugTests()
     Check(std::fabs(app.gm6020.position_pid.dt -
                     steering::config::ControlDtS) < 0.000001f,
           "GM6020 uses the unified control period");
+#if WHEEL_BUILD_DEBUG || WHEEL_PRODUCTION_USE_RAMP
     Check(std::fabs(app.target_ramp.max_speed_deg_s -
                     steering::config::RampMaxSpeedDegS) < 0.001f,
           "target ramp uses AppConfig speed limit");
     Check(std::fabs(app.target_ramp.max_accel_deg_s2 -
                     steering::config::RampMaxAccelDegS2) < 0.001f,
           "target ramp uses AppConfig acceleration limit");
+#endif
 
     Check(g_can_start_count == 1U,
           "debug build starts CAN1 only");
@@ -411,7 +413,7 @@ static int RunProductionTests()
     app.onCanRx(&can1);
     InjectVescStatus(0);
     app.onCanRx(&can1);
-    InjectMasterControl(400, 0U);
+    InjectMasterControl(400, 2048U);
     app.onCanRx(&can2);
     app.onTimerElapsed(&tim6);
 
@@ -423,6 +425,15 @@ static int RunProductionTests()
           "production control enables VESC");
     Check(app.vesc.target_erpm != 0,
           "production control reaches VESC");
+    Check(std::fabs(app.final_target_angle_deg - 90.0f) < 0.01f,
+          "AngleOpt final target is available to production control");
+#if WHEEL_PRODUCTION_USE_RAMP
+    Check(std::fabs(app.gm6020.target_angle_deg - 90.0f) > 1.0f,
+          "production ramp does not immediately jump to the final target");
+#else
+    Check(std::fabs(app.gm6020.target_angle_deg - 90.0f) < 0.01f,
+          "production no-ramp forwards the final target directly");
+#endif
 
     AdvanceMs(app, steering::config::VescOnlineTimeoutMs + 1U);
     Check(app.wheel_active == 0U,

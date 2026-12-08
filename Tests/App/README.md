@@ -9,7 +9,10 @@ powershell -ExecutionPolicy Bypass -File .\Tests\App\host\run.ps1
 覆盖内容包括：
 
 - 调试构建只启动 CAN1，正式构建启动 CAN1 和 CAN2；
-- 配置从 `AppConfig.hpp` 单次注入驱动和位置斜坡；
+- 配置从 `AppConfig.hpp` 单次注入驱动和按宏启用的位置斜坡；
+- 调参构建在生产宏为 0/1 时均保留运行时斜坡开关；
+- 正式宏为 1 时目标经过斜坡，为 0 时最终目标直接进入位置环；
+- 正式无斜坡构建不编译 `SetpointRamp.cpp`，验证应用层无遗留依赖；
 - 模式切换停止执行器并清除使能；
 - GM6020 位置和速度目标进入统一驱动；
 - VESC 目标 ERPM 限幅；

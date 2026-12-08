@@ -6,7 +6,13 @@
 
 ## 构建与上电
 
-把 `App/AppConfig.hpp` 中的`WHEEL_BUILD_DEBUG` 改为 1，重新编译并烧录；改回 0 即恢复正式固件。
+把 `App/AppConfig.hpp` 中的 `WHEEL_BUILD_DEBUG` 改为 1，重新编译并烧录；
+改回 0 即恢复正式固件。
+
+正式固件是否使用位置斜坡由 `WHEEL_PRODUCTION_USE_RAMP` 决定：1 启用，
+0 禁用。该宏只影响正式构建；调参构建始终保留 `g_app.target_ramp`，
+并使用 `g_wheel_debug.use_ramp` 在运行时选择是否经过斜坡。
+
 上电后的 500 ms 自检期间四个 LED 常亮，两个执行器保持失能。
 
 Watch 中首先展开：
@@ -51,8 +57,9 @@ g_wheel_debug.enable = 1
 - `direction_erpm=0` 时仍选择距离当前舵向更近的物理候选，可能把目标角
   改到反向朝向；
 - `use_ramp=1` 时目标先经过位置斜坡，0 时直接进入位置环；
-- 调试位置模式和正式控制共用 `g_app.target_ramp`，斜坡参数只来自
-  `APP_RAMP_*`。
+- 调参构建始终保留 `g_app.target_ramp`，不受
+  `WHEEL_PRODUCTION_USE_RAMP` 影响；
+- 斜坡参数只来自 `RampMaxSpeedDegS` 和 `RampMaxAccelDegS2`。
 
 ## GM6020 正弦
 
