@@ -24,13 +24,13 @@ g_app
 
 `g_wheel_debug.mode` 的取值：
 
-| 值 | 模式 | 使用设备 | 目标变量 |
-| --: | --- | --- | --- |
-| 0 | `DISABLED` | 无 | 无 |
-| 1 | `GM_POSITION_STEP` | GM6020 位置环 | `target_angle_deg` |
-| 2 | `GM_POSITION_SINE` | GM6020 位置环 | `wave_amplitude_deg`、`wave_period_ms` |
-| 3 | `GM_SPEED` | GM6020 速度环 | `target_speed_rpm` |
-| 4 | `VESC_SPEED` | VESC | `target_erpm` |
+|   值 | 模式                 | 使用设备       | 目标变量                                  |
+| --: | ------------------ | ---------- | ------------------------------------- |
+|   0 | `DISABLED`         | 无          | 无                                     |
+|   1 | `GM_POSITION_STEP` | GM6020 位置环 | `target_angle_deg`                    |
+|   2 | `GM_POSITION_SINE` | GM6020 位置环 | `wave_amplitude_deg`、`wave_period_ms` |
+|   3 | `GM_SPEED`         | GM6020 速度环 | `target_speed_rpm`                    |
+|   4 | `VESC_SPEED`       | VESC       | `target_erpm`                         |
 
 选择模式后，必须单独设置：
 
@@ -130,12 +130,21 @@ g_app.vesc.max_erpm
 
 正式和调试固件统一输出 13 列 FireWater CSV：
 
-```text
-时间,故障标志,主控ERPM,主控角度码,主控目标角×100,
-坐标映射后目标角×100,AngleOpt最终舵向角×100,AngleOpt最终ERPM,
-GM6020实际角×100,GM6020转速,GM6020目标电压raw,VESC实际ERPM,
-波形源角×100
-```
+|  通道 | 内容                 |
+| --: | ------------------ |
+|   0 | 时间，ms              |
+|   1 | 故障标志               |
+|   2 | 主控 ERPM            |
+|   3 | 主控角度码              |
+|   4 | 主控目标角×100          |
+|   5 | 坐标映射后目标角×100       |
+|   6 | AngleOpt 最终舵向角×100 |
+|   7 | AngleOpt 最终 ERPM   |
+|   8 | GM6020 实际角×100     |
+|   9 | GM6020 转速，RPM      |
+|  10 | GM6020 目标电压 raw    |
+|  11 | VESC 实际 ERPM       |
+|  12 | 波形源角×100           |
 
-角度仍按 0.01° 缩放。调试参数通过 Keil Watch 查看，不进入串口。
+角度按100倍缩放。调试参数通过 Keil Watch 查看，不进入串口。
 断开 GM6020 后应看到目标电压归零；恢复反馈后必须重新设置 `enable=1`。

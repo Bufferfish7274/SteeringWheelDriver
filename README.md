@@ -36,32 +36,16 @@
 两路 CAN 均为经典 CAN，波特率 `1 Mbps`。总线两端应各有 `120 Ω`
 终端电阻，所有节点必须共地，且 CAN_H/CAN_L 不得反接。
 
-## 固定配置
+## 参数配置
 
-| 项目             | 当前值                   |
-| -------------- | --------------------- |
-| 主控轮号           | 1                     |
-| GM6020 ID      | 1                     |
-| GM6020 机械零位原始角 | 1386                  |
-| GM6020 角度方向    | `+1`                  |
-| GM6020 电压方向    | `+1`                  |
-| GM6020 传动比     | 1.0                   |
-| VESC 控制器 ID    | 67                    |
-| VESC ERPM 绝对限幅 | 20000                 |
-| 主控角度映射         | `sign=+1`、`offset=0°` |
-
-产品参数集中在 [AppConfig.hpp](App/AppConfig.hpp)。修改机械零位、设备 ID、
-PID、斜坡或安全限幅时，应优先修改这些常量。LED、自检周期、串口周期、
-故障位和非正弦调试默认值由各自模块维护。
+参数集中在 [AppConfig.hpp](App/AppConfig.hpp)。修改机械零位、设备 ID、PID、斜坡或安全限幅时，应优先修改这些常量。LED、自检周期、串口周期、故障位和非正弦调试默认值由各自模块维护。
 
 正式版是否使用位置斜坡由 `WHEEL_PRODUCTION_USE_RAMP` 控制：
 
 - `WHEEL_PRODUCTION_USE_RAMP=1`：GM6020 目标角经过位置斜坡，默认值；
-- `WHEEL_PRODUCTION_USE_RAMP=0`：正式版裁掉 `target_ramp` 和斜坡参数，
-  `AngleOpt` 最终目标角直接进入 GM6020 位置环。
+- `WHEEL_PRODUCTION_USE_RAMP=0`：正式版裁掉 `target_ramp` 和斜坡参数，  `AngleOpt` 最终目标角直接进入 GM6020 位置环。
 
-该宏只影响 `WHEEL_BUILD_DEBUG=0` 的正式构建。调参构建始终保留
-`g_wheel_debug.use_ramp` 运行时开关。
+该宏只影响 `WHEEL_BUILD_DEBUG=0` 的正式构建。调参构建始终保留`g_wheel_debug.use_ramp` 运行时开关。
 
 ## 模块文档
 
@@ -141,29 +125,25 @@ WAIT_COMMAND ──收到新控制帧──▶ ACTIVE
 - DLC：8，负载全 0；
 - 建议主控每 80 ms 发送一次。
 
-控制帧和心跳帧共用唯一的 `last_rx_ms` 与 `link_valid`。任一有效帧都会
-刷新链路；超过 500 ms 两者都没收到时 `link_valid=0`。控制目标在链路正常
-期间持续有效，恢复链路后仍必须收到新的控制帧才能重新使能。
+控制帧和心跳帧共用唯一的 `last_rx_ms` 与 `link_valid`。任一有效帧都会刷新链路；超过 500 ms 两者都没收到时 `link_valid=0`。控制目标在链路正常期间持续有效，恢复链路后仍必须收到新的控制帧才能重新使能。
 
 ## 本地 CAN 设备
 
 ### GM6020
 
-- 当前使用旧版固件默认电压控制模式；
-- ID 1 的控制帧为 `0x1FF`；
-- 反馈帧为 `0x204 + ID`，ID 1 对应 `0x205`；
+- 当前使用旧版固件，默认电压控制模式；
+- ID 1 ~ 4的控制帧为 `0x1FF`，ID 5 ~ 8 的控制帧为 `0x2FF`；
+- 反馈帧为 `0x204 + ID`；
 - 反馈为 1 kHz；
 - 机械角范围 `0..8191`；
-- 软件零位为 `1386`，在该位置换算后的舵轮角约为 `0°`。
 
 ### VESC
 
 - 扩展帧；
-- `SET_RPM`：`(3 << 8) | 67 = 0x343`；
-- `STATUS`：`(9 << 8) | 67 = 0x943`；
+- `SET_RPM`：`(3 << 8) | ID`；
+- `STATUS`：`(9 << 8) | ID`；
 - VESC 状态建议 50 Hz；
-- 驱动超时为 100 ms；
-- ERPM 下发绝对限幅为 `20000`；
+- 驱动超时建议 100 ms；
 - 分控板每 1 ms 更新一次 ERPM 指令。
 
 ## 角度与斜坡
@@ -175,21 +155,16 @@ A: (target_angle,  target_erpm)
 B: (target_angle + 180°, -target_erpm)
 ```
 
-例如当前 `0°`、目标 `100°`、ERPM 为正时，方案 B 只需转到 `280°`
-并反转 ERPM，因此会选择 B。
+例如当前 `0°`、目标 `100°`、ERPM 为正时，方案 B 只需转到 `280°`（转过`80°`）并反转 ERPM，因此会选择 B。
 
-该比较使用最短角距离，等价于同时考虑候选角的 `±360°` 副本。ERPM 为 0
-时两个方案仍参与比较；选择 B 后舵向目标取 180° 等价朝向，ERPM 保持 0。
+该比较使用最短角距离，等价于同时考虑候选角的 `±360°` 副本。ERPM 为 0时两个方案仍参与比较；选择 B 后舵向目标取 180° 等价朝向，ERPM 保持 0。
 
-`WHEEL_PRODUCTION_USE_RAMP=1` 时，GM6020 目标角经过位置斜坡：
+`WHEEL_PRODUCTION_USE_RAMP=1` 时，GM6020 目标角经过位置斜坡（建议值）：
 
 - 最大角速度：`790 °/s`；
 - 最大角加速度：`4000 °/s²`。
 
-斜坡只作用于 GM6020 目标角。VESC ERPM 在最终下发层统一限幅到
-`±VescMaxErpm`，正式和调试模式共用这一限制。`WHEEL_PRODUCTION_USE_RAMP=0`
-时不创建斜坡对象，也不执行斜坡限速，`AngleOpt` 最终目标角会在下一个
-1 ms 控制周期直接送入位置环。
+斜坡只作用于 GM6020 目标角。VESC ERPM 在最终下发层统一限幅到`±VescMaxErpm`，正式和调试模式共用这一限制。`WHEEL_PRODUCTION_USE_RAMP=0`时不创建斜坡对象，也不执行斜坡限速，`AngleOpt` 最终目标角会在下一个1 ms 控制周期直接送入位置环。
 
 ## 机械零位校准
 
@@ -206,7 +181,7 @@ GM6020 原始角范围为 `0..8191`。修改
 6. 保持主控断开，确认 GM6020 实际角显示接近 `0°`；
 7. 正反旋转舵轮，确认角度变化方向正确。
 
-如果串口只能显示 GM6020 实际角×100，而当前零位为 `old_zero`：
+如果读取串口数据，串口只能显示 GM6020 实际角×100，而当前零位为 `old_zero`：
 
 ```text
 delta_raw = round(displayed_angle_deg × 8192 / 360)
@@ -218,8 +193,8 @@ new_zero  = (old_zero + delta_raw) mod 8192
 以下任一条件不满足时，GM6020 和 VESC 都失能并持续发送零输出：
 
 - 主控 `link_valid=1`；
-- GM6020 在 20 ms 超时窗口内在线；
-- VESC 在 100 ms 超时窗口内在线。
+- GM6020 在超时窗口内在线；
+- VESC 在超时窗口内在线。
 
 故障后的恢复要求：
 
@@ -239,6 +214,7 @@ new_zero  = (old_zero + delta_raw) mod 8192
 | PB7 | GM6020 在线 |
 
 任一执行器或主控失效时，对应在线灯熄灭，同时 PB6 熄灭。
+调试模式时PB4改为心跳闪烁，频率为1Hz。
 
 ## UART 遥测
 
@@ -262,10 +238,8 @@ USART1 使用 `115200、8N1`，每 20 ms 尝试发送一次，即 50 Hz。
 |  10 | GM6020 目标电压 raw    |
 |  11 | VESC 实际 ERPM       |
 |  12 | 波形源角×100           |
-|     |                    |
 
-正式和调试固件使用相同 13 列。正式固件的波形源角固定为 0，调试固件输出
-当前调试目标源角。PID、模式和限幅参数直接在 Keil Watch 中观察和修改。
+正式和调试固件使用相同 13 列。正式固件的波形源角固定为 0，调试固件输出当前调试目标源角。PID、模式和限幅参数直接在 Keil Watch 中观察和修改。
 
 ### 故障标志
 
@@ -279,30 +253,18 @@ USART1 使用 `115200、8N1`，每 20 ms 尝试发送一次，即 50 Hz。
 | bit5 | 32 | GM6020 CAN 发送状态异常 |
 | bit6 | 64 | VESC CAN 发送状态异常 |
 
-## 编译与烧录
+## 调试模式
 
-Keil 工程：
-
-```text
-MDK-ARM/SteeringWheelDriver.uvprojx
-```
-
-工程只有一个构建目标 `SteeringWheelDriver`。正式和调试固件通过
-[AppConfig.hpp](App/AppConfig.hpp) 顶部的 `WHEEL_BUILD_DEBUG` 切换：
+正式和调试固件通过[AppConfig.hpp](App/AppConfig.hpp) 顶部的 `WHEEL_BUILD_DEBUG` 切换：
 
 - `WHEEL_BUILD_DEBUG=0`：正式主控链路；
-- `WHEEL_BUILD_DEBUG=1`：只启动 CAN1，通过 Watch 中的
-  `g_wheel_debug` 选择调试模式。
+- `WHEEL_BUILD_DEBUG=1`：只启动 CAN1，通过 Watch 中的`g_wheel_debug` 选择调试模式。
 
-正式构建通过 `WHEEL_PRODUCTION_USE_RAMP` 选择是否保留位置斜坡；该宏只能
-为 `0` 或 `1`。调参构建不受该宏影响，仍由 `g_wheel_debug.use_ramp`
-逐次选择是否使用斜坡。
+正式构建通过 `WHEEL_PRODUCTION_USE_RAMP` 选择是否保留位置斜坡；该宏只能为 `0` 或 `1`。调参构建不受该宏影响，仍由 `g_wheel_debug.use_ramp`逐次选择是否使用斜坡。
 
-修改宏后重新编译并烧录同一个目标。不要在 Keil 的 Preprocessor Symbols
-中重复定义这些宏。
+修改宏后重新编译并烧录同一个目标。不要在 Keil 的 Preprocessor Symbols中重复定义这些宏。
 
-测试和烧录步骤见 [调试模式说明](Docs/DebugMode.md)。板级测试不再使用
-独立测试壳；CAN、TIM6、USART1 回调统一由 `main.c` 转发给 App。
+测试和烧录步骤见 [调试模式说明](Docs/DebugMode.md)。
 
 ## 主机端测试
 
