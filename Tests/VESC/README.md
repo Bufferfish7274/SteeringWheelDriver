@@ -67,7 +67,7 @@ LED 均为低电平点亮：
 - PB4：1 Hz 调试心跳；
 - PB5：VESC 状态在线；
 - PB6：VESC 驱动已使能；
-- PB7：当前预留，保持熄灭。
+- PB7：GM6020 在线状态。
 
 ## UART 遥测
 
@@ -86,19 +86,20 @@ powershell -ExecutionPolicy Bypass -File .\Tests\VESC\host\run.ps1
 
 - ID 67 的状态帧扩展 ID；
 - 有符号 ERPM、电流和占空比解码；
-- 错误控制器 ID、标准帧和错误周期帧过滤；
+- 错误控制器 ID、标准帧、错误 DLC 和远程帧过滤；
 - 配置的 100 ms/101 ms 超时边界；
 - 离线或失能时发送 0 ERPM；
 - `SET_RPM` 的扩展 ID、DLC、大端数据和尾部零字节；
-- TX 忙计数和失能清零。
+- 正负下发限幅和最近一次发送状态；
+- 失能时目标清零。
 
 ## 板级测试步骤
 
 1. 固定电机，只连接 CAN 和必要的低压控制电源。
 2. 烧录后确认四个 LED 自检，随后 PB4 心跳。
 3. 确认 VESC 上电且 ID 为 67，PB5 应在状态帧到达后点亮。
-4. 保持 `g_wheel_debug.mode=0`、`enable=0`，确认 UART 中 VESC 在线为 1。
-5. 设置 `g_wheel_debug.mode=5`，`target_erpm=0`，再设置 `enable=1`。
+4. 保持 `g_wheel_debug.mode=0`、`enable=0`，确认 PB5 点亮。
+5. 设置 `g_wheel_debug.mode=4`，`target_erpm=0`，再设置 `enable=1`。
 6. 用小目标做阶跃，例如 `+100 → 0 → -100 → 0 ERPM`，确认转向和反馈符号正确。
 7. 逐步增大阶跃，确认下发目标绝对值不超过 `VescMaxErpm`。
 8. 在 Vofa 中观察目标/实际 ERPM、上升时间、超调和稳态误差。
