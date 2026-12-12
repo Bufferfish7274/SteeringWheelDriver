@@ -4,6 +4,7 @@
 #include "VESC.hpp"
 
 const int VESC_STUB_CAN1 = 1;
+const int32_t VESC_MAX_ERPM = 20000;
 
 static CAN_TxHeaderTypeDef g_tx_header;
 static uint8_t g_tx_data[8];
@@ -16,6 +17,7 @@ static void InitVesc(steering::Vesc &vesc, CAN_HandleTypeDef *hcan)
     steering::Vesc::Config config = {};
     config.controller_id = 67U;
     config.online_timeout_ms = 100U;
+    config.max_erpm = VESC_MAX_ERPM;
 
     vesc.init(hcan, config);
 }
@@ -181,6 +183,18 @@ static void Test_TxPacket(void)
     Check(g_tx_data[4] == 0U && g_tx_data[5] == 0U &&
           g_tx_data[6] == 0U && g_tx_data[7] == 0U,
           "SET_RPM tail bytes zero");
+
+    Check(vesc.sendErpm(30000) == HAL_OK,
+          "positive clamped send succeeds");
+    Check(g_tx_data[0] == 0U && g_tx_data[1] == 0U &&
+          g_tx_data[2] == 0x4EU && g_tx_data[3] == 0x20U,
+          "positive ERPM clamps to configured maximum");
+
+    Check(vesc.sendErpm(-30000) == HAL_OK,
+          "negative clamped send succeeds");
+    Check(g_tx_data[0] == 0xFFU && g_tx_data[1] == 0xFFU &&
+          g_tx_data[2] == 0xB1U && g_tx_data[3] == 0xE0U,
+          "negative ERPM clamps to configured minimum");
 }
 
 static void Test_DisableAndTxStatus(void)
@@ -213,11 +227,22 @@ static void Test_ConfigValidation(void)
     steering::Vesc::Config config = {};
     config.controller_id = 256U;
     config.online_timeout_ms = 100U;
+    config.max_erpm = VESC_MAX_ERPM;
     uint32_t failures_before = g_failures;
 
     vesc.init(&can1, config);
     Check(g_failures == failures_before + 1U,
           "controller ID above 255 is rejected");
+    g_failures = failures_before;
+
+    config = {};
+    config.controller_id = 67U;
+    config.online_timeout_ms = 100U;
+    config.max_erpm = 0;
+    failures_before = g_failures;
+    vesc.init(&can1, config);
+    Check(g_failures == failures_before + 1U,
+          "non-positive ERPM limit is rejected");
     g_failures = failures_before;
 }
 

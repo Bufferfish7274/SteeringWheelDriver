@@ -15,7 +15,6 @@ constexpr float TwoPi = 6.283185307179586f;
 bool isValidConfig(const WheelDebugConfig &config)
 {
     return (config.use_ramp <= 1U) &&
-           (config.erpm_limit >= 0) &&
            (config.min_period_ms > 0U) &&
            (config.wave_period_ms >= config.min_period_ms) &&
            std::isfinite(config.max_amplitude_deg) &&
@@ -102,7 +101,6 @@ void WheelDebug::init(WheelDebugInput &debug,
     debug.direction_erpm = config.direction_erpm;
     debug.target_speed_rpm = config.target_speed_rpm;
     debug.target_erpm = config.target_erpm;
-    debug.erpm_limit = config.erpm_limit;
     debug.use_ramp = config.use_ramp;
     debug.wave_amplitude_deg = config.wave_amplitude_deg;
     debug.wave_period_ms = config.wave_period_ms;

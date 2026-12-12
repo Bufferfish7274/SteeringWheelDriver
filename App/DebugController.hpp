@@ -21,7 +21,6 @@ private:
     static void applyVesc(WheelApp &app);
     static void disableGmIfNeeded(WheelApp &app);
     static void disableVescIfNeeded(WheelApp &app);
-    static float clampAbs(float value, float limit);
 };
 
 } // namespace steering

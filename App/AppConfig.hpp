@@ -32,6 +32,7 @@ inline constexpr int32_t Gm6020AngleSign = 1;
 inline constexpr int32_t Gm6020VoltageSign = 1;
 inline constexpr float Gm6020GearRatio = 1.0f;
 inline constexpr uint32_t VescControllerId = 67U;
+inline constexpr int32_t VescMaxErpm = 20000;
 
 inline constexpr float MasterAngleSign = 1.0f;
 inline constexpr float MasterAngleOffsetDeg = 0.0f;

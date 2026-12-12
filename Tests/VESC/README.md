@@ -45,9 +45,8 @@ CAN 总线两端各接 `120 Ω` 终端电阻。首次测试必须可靠固定电
 Keil Watch 中设置：
 
 ```text
-g_wheel_debug.mode = 5
+g_wheel_debug.mode = 4
 g_wheel_debug.target_erpm = 100
-g_wheel_debug.erpm_limit = 1000
 g_wheel_debug.enable = 1
 ```
 
@@ -61,7 +60,7 @@ GM6020 在该模式下保持失能零输出。
   清除调试使能、发送 0 ERPM，并要求重新手动使能；
 - VESC 自身同时配置了 100 ms 通讯超时；
 - VESC 离线时 PB5 熄灭，驱动使能时 PB6 点亮；
-- 默认 `1000 ERPM` 是首次台架安全上限，不代表电机最终允许转速，确认方向和安全空间后再调整。
+- VESC 最终下发统一限幅到 `±steering::config::VescMaxErpm`，当前为 `20000 ERPM`。
 
 LED 均为低电平点亮：
 
@@ -101,7 +100,7 @@ powershell -ExecutionPolicy Bypass -File .\Tests\VESC\host\run.ps1
 4. 保持 `g_wheel_debug.mode=0`、`enable=0`，确认 UART 中 VESC 在线为 1。
 5. 设置 `g_wheel_debug.mode=5`，`target_erpm=0`，再设置 `enable=1`。
 6. 用小目标做阶跃，例如 `+100 → 0 → -100 → 0 ERPM`，确认转向和反馈符号正确。
-7. 逐步增大阶跃，始终不超过 `g_wheel_debug.erpm_limit`。
+7. 逐步增大阶跃，确认下发目标绝对值不超过 `VescMaxErpm`。
 8. 在 Vofa 中观察目标/实际 ERPM、上升时间、超调和稳态误差。
 9. 拔掉 VESC CAN，确认 PB5/PB6 熄灭，软件发送 0 ERPM，并要求重新使能。
 10. 恢复 CAN，确认只恢复状态显示，电机不会自动重新起转。

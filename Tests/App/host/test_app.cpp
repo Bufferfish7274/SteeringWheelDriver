@@ -359,13 +359,12 @@ static int RunDebugTests()
     InjectVescStatus(0);
     app.onCanRx(&can1);
     g_wheel_debug.target_erpm = 5000;
-    g_wheel_debug.erpm_limit = 1000;
     g_wheel_debug.enable = 1U;
     app.onTimerElapsed(&tim6);
     Check(app.vesc.is_enabled == 1U,
           "VESC debug mode enables VESC");
-    Check(app.vesc.target_erpm == 1000,
-          "VESC debug target is limited");
+    Check(app.vesc.target_erpm == 5000,
+          "VESC debug target reaches the driver");
     Check(app.gm6020.is_enabled == 0U,
           "VESC debug mode keeps GM6020 disabled");
 

@@ -18,7 +18,6 @@ static steering::WheelDebugConfig MakeConfig()
     config.direction_erpm = 0;
     config.target_speed_rpm = 50.0f;
     config.target_erpm = 0;
-    config.erpm_limit = 1000;
     config.use_ramp = 1U;
     config.wave_amplitude_deg = 30.0f;
     config.wave_period_ms = 4000U;
@@ -102,8 +101,6 @@ static void Test_DefaultConfig(void)
           "default debug speed");
     Check(config.target_erpm == 0,
           "default debug VESC target");
-    Check(config.erpm_limit == 1000,
-          "default debug ERPM limit");
     Check(config.use_ramp == 1U,
           "default debug ramp");
 }

@@ -8,7 +8,8 @@ void Vesc::init(CAN_HandleTypeDef *handle,
 {
     if ((handle == nullptr) ||
         (config.controller_id > 0xFFU) ||
-        (config.online_timeout_ms == 0U))
+        (config.online_timeout_ms == 0U) ||
+        (config.max_erpm <= 0))
     {
         Error_Handler();
         return;
@@ -18,6 +19,7 @@ void Vesc::init(CAN_HandleTypeDef *handle,
     controller_id = static_cast<uint8_t>(config.controller_id);
     target_erpm = 0;
     actual_erpm = 0;
+    max_erpm = config.max_erpm;
     actual_current_a = 0.0f;
     duty = 0.0f;
     last_rx_ms = 0U;
@@ -110,8 +112,18 @@ HAL_StatusTypeDef Vesc::sendErpm(int32_t erpm)
         return HAL_ERROR;
     }
 
+    int32_t limited_erpm = erpm;
+    if (limited_erpm > max_erpm)
+    {
+        limited_erpm = max_erpm;
+    }
+    else if (limited_erpm < -max_erpm)
+    {
+        limited_erpm = -max_erpm;
+    }
+
     uint8_t data[8] = {};
-    const uint32_t raw_erpm = static_cast<uint32_t>(erpm);
+    const uint32_t raw_erpm = static_cast<uint32_t>(limited_erpm);
     data[0] = static_cast<uint8_t>(raw_erpm >> 24U);
     data[1] = static_cast<uint8_t>(raw_erpm >> 16U);
     data[2] = static_cast<uint8_t>(raw_erpm >> 8U);

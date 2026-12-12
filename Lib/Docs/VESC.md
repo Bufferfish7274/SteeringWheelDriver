@@ -44,7 +44,8 @@ ExtId = (CAN_PACKET_STATUS << 8) | controller_id
 - 在线且使能：发送当前 `target_erpm`。
 
 `Vesc::enable()` 从 0 目标开始；`Vesc::disable()` 立即发送 0 ERPM。
-控制器 ID 和在线超时由 `Vesc::Config` 在初始化时一次注入。
+控制器 ID、在线超时和 ERPM 绝对上限由 `Vesc::Config` 在初始化时一次注入。
+`Vesc::sendErpm()` 在最终编码前统一执行 `±max_erpm` 限幅。
 
 ## 发送诊断
 

@@ -15,6 +15,7 @@ public:
     {
         uint32_t controller_id;
         uint32_t online_timeout_ms;
+        int32_t max_erpm;
     };
 
     Vesc() = default;
@@ -38,6 +39,7 @@ public:
     uint8_t controller_id;
     int32_t target_erpm;
     int32_t actual_erpm;
+    int32_t max_erpm;
     float actual_current_a;
     float duty;
     uint32_t last_rx_ms;

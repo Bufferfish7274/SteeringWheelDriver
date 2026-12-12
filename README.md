@@ -161,6 +161,7 @@ WAIT_COMMAND ──收到新控制帧──▶ ACTIVE
 - `STATUS`：`(9 << 8) | 67 = 0x943`；
 - VESC 状态建议 50 Hz；
 - 驱动超时为 100 ms；
+- ERPM 下发绝对限幅为 `20000`；
 - 分控板每 1 ms 更新一次 ERPM 指令。
 
 ## 角度与斜坡
@@ -183,9 +184,10 @@ B: (target_angle + 180°, -target_erpm)
 - 最大角速度：`790 °/s`；
 - 最大角加速度：`4000 °/s²`。
 
-斜坡只作用于 GM6020 目标角。VESC ERPM 按主控命令直接输出，不在本模块
-再次限幅。`WHEEL_PRODUCTION_USE_RAMP=0` 时不创建斜坡对象，也不执行斜坡
-限速，`AngleOpt` 最终目标角会在下一个 1 ms 控制周期直接送入位置环。
+斜坡只作用于 GM6020 目标角。VESC ERPM 在最终下发层统一限幅到
+`±VescMaxErpm`，正式和调试模式共用这一限制。`WHEEL_PRODUCTION_USE_RAMP=0`
+时不创建斜坡对象，也不执行斜坡限速，`AngleOpt` 最终目标角会在下一个
+1 ms 控制周期直接送入位置环。
 
 ## 机械零位校准
 

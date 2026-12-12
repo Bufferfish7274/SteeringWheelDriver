@@ -1,7 +1,5 @@
 #include "DebugController.hpp"
 
-#include <cmath>
-
 #include "AppConfig.hpp"
 #include "WheelApp.hpp"
 
@@ -9,23 +7,6 @@
 
 namespace steering
 {
-
-float DebugController::clampAbs(float value, float limit)
-{
-    if (limit <= 0.0f)
-    {
-        return 0.0f;
-    }
-    if (value > limit)
-    {
-        return limit;
-    }
-    if (value < -limit)
-    {
-        return -limit;
-    }
-    return value;
-}
 
 void DebugController::clearEnable(WheelApp &app)
 {
@@ -103,23 +84,13 @@ void DebugController::applyGmForMode(
 
 void DebugController::applyVesc(WheelApp &app)
 {
-    int32_t erpm_limit = g_wheel_debug.erpm_limit;
-    if (erpm_limit < 0)
-    {
-        erpm_limit = -erpm_limit;
-    }
-
     if (app.vesc.is_enabled == 0U)
     {
         app.vesc.enable();
     }
 
-    const int32_t target_erpm =
-        static_cast<int32_t>(clampAbs(
-            static_cast<float>(g_wheel_debug.target_erpm),
-            static_cast<float>(erpm_limit)));
-    app.vesc.setTargetErpm(target_erpm);
-    app.final_target_erpm = target_erpm;
+    app.vesc.setTargetErpm(g_wheel_debug.target_erpm);
+    app.final_target_erpm = g_wheel_debug.target_erpm;
 }
 
 void DebugController::step(WheelApp &app)

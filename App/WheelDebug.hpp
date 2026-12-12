@@ -24,7 +24,6 @@ struct WheelDebugConfig
     int32_t direction_erpm = 0;
     float target_speed_rpm = 50.0f;
     int32_t target_erpm = 0;
-    int32_t erpm_limit = 1000;
     uint8_t use_ramp = 1U;
     float wave_amplitude_deg = 0.0f;
     uint32_t wave_period_ms = 0U;
@@ -40,7 +39,6 @@ struct WheelDebugInput
     volatile int32_t direction_erpm;
     volatile float target_speed_rpm;
     volatile int32_t target_erpm;
-    volatile int32_t erpm_limit;
     volatile uint8_t use_ramp;
     volatile float wave_amplitude_deg;
     volatile uint32_t wave_period_ms;

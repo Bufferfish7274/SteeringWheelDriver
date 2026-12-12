@@ -96,11 +96,11 @@ g_wheel_debug.enable = 1
 ```text
 g_wheel_debug.mode = 4
 g_wheel_debug.target_erpm = 100
-g_wheel_debug.erpm_limit = 1000
 g_wheel_debug.enable = 1
 ```
 
-目标 ERPM 按 `erpm_limit` 限幅。GM6020 在该模式下保持失能零输出。
+目标 ERPM 在 VESC 最终下发层按 `VescMaxErpm` 限幅。GM6020 在该模式下
+保持失能零输出。
 
 ## 调参
 
@@ -120,7 +120,7 @@ g_app.gm6020.speed_pid.kd
 ```text
 g_app.gm6020.max_speed_rpm
 g_app.gm6020.voltage_limit_raw
-g_wheel_debug.erpm_limit
+g_app.vesc.max_erpm
 ```
 
 找到合适参数后，必须停机并回填 [AppConfig.hpp](../App/AppConfig.hpp)，重新

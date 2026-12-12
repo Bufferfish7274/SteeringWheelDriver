@@ -25,6 +25,7 @@ constexpr Vesc::Config makeVescConfig()
     Vesc::Config config = {};
     config.controller_id = config::VescControllerId;
     config.online_timeout_ms = config::VescOnlineTimeoutMs;
+    config.max_erpm = config::VescMaxErpm;
     return config;
 }
 
